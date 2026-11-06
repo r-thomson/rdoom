@@ -1,0 +1,8 @@
+[package]
+name = "renderer"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+glam = "0.34.2"
+wgpu = "30.0.1"

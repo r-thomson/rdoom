@@ -1,0 +1,8 @@
+[package]
+name = "rdoom"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+lexopt = "0.3.2"
+winit = "0.30.13"
