@@ -92,11 +92,7 @@ impl<'a> LumpParser<'a> {
 
 	/// Consumes the parser and returns an error if there are unread bytes.
 	pub fn finish(self) -> Result<()> {
-		if self.has_data_left() {
-			Err(ParseError::ExtraBytes)
-		} else {
-			Ok(())
-		}
+		if self.has_data_left() { Err(ParseError::ExtraBytes) } else { Ok(()) }
 	}
 }
 
@@ -192,12 +188,7 @@ mod tests {
 
 	#[test]
 	fn read_u16() {
-		let data = [
-			0u16.to_le_bytes(),
-			42u16.to_le_bytes(),
-			u16::MAX.to_le_bytes(),
-		]
-		.concat();
+		let data = [0u16.to_le_bytes(), 42u16.to_le_bytes(), u16::MAX.to_le_bytes()].concat();
 		let mut parser = LumpParser::new(&data);
 
 		assert_eq!(parser.read_u16().unwrap(), 0);
@@ -226,12 +217,7 @@ mod tests {
 
 	#[test]
 	fn read_u32() {
-		let data = [
-			0u32.to_le_bytes(),
-			42u32.to_le_bytes(),
-			u32::MAX.to_le_bytes(),
-		]
-		.concat();
+		let data = [0u32.to_le_bytes(), 42u32.to_le_bytes(), u32::MAX.to_le_bytes()].concat();
 		let mut parser = LumpParser::new(&data);
 
 		assert_eq!(parser.read_u32().unwrap(), 0);

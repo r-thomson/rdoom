@@ -145,10 +145,7 @@ mod tests {
 
 		assert_eq!(dir_entry.offset_bytes, 42);
 		assert_eq!(dir_entry.size_bytes, 1024);
-		assert_eq!(
-			dir_entry.lump_name,
-			WadString::from_bytes(*b"COLORMAP").unwrap()
-		);
+		assert_eq!(dir_entry.lump_name, WadString::from_bytes(*b"COLORMAP").unwrap());
 	}
 
 	#[test]

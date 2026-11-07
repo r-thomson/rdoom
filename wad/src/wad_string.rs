@@ -27,11 +27,7 @@ impl WadString {
 
 	/// The bytes up to (but not including) the first null terminator.
 	fn trimmed_bytes(&self) -> &[u8] {
-		let len = self
-			.bytes
-			.iter()
-			.position(|&byte| byte == 0)
-			.unwrap_or(self.bytes.len());
+		let len = self.bytes.iter().position(|&byte| byte == 0).unwrap_or(self.bytes.len());
 		&self.bytes[..len]
 	}
 }

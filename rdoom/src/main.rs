@@ -27,11 +27,8 @@ impl ApplicationHandler for App {
 		let window_attributes = Window::default_attributes()
 			.with_title("rdoom")
 			.with_min_inner_size(LogicalSize::new(320, 240));
-		self.window = Some(
-			event_loop
-				.create_window(window_attributes)
-				.expect("Failed to create window"),
-		);
+		self.window =
+			Some(event_loop.create_window(window_attributes).expect("Failed to create window"));
 	}
 
 	fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {

@@ -67,11 +67,7 @@ pub mod playpal {
 		pub const SIZE: usize = 3;
 
 		pub fn from_bytes(data: &[u8; Self::SIZE]) -> Self {
-			Self {
-				r: data[0],
-				g: data[1],
-				b: data[2],
-			}
+			Self { r: data[0], g: data[1], b: data[2] }
 		}
 	}
 
@@ -106,9 +102,7 @@ pub mod colormap {
 
 			parser.finish()?;
 
-			Ok(Self {
-				maps: maps.try_into().unwrap(),
-			})
+			Ok(Self { maps: maps.try_into().unwrap() })
 		}
 	}
 }
@@ -130,9 +124,8 @@ pub mod textures {
 
 			let num_textures = parser.read_i32()?;
 
-			let offsets: Vec<i32> = (0..num_textures)
-				.map(|_| parser.read_i32())
-				.collect::<Result<_>>()?;
+			let offsets: Vec<i32> =
+				(0..num_textures).map(|_| parser.read_i32()).collect::<Result<_>>()?;
 
 			// TODO: Evaluate the best parsing strategy here. There are a few ways you
 			//  could go about this, depending on the assumptions you make about WADs.
@@ -142,11 +135,7 @@ pub mod textures {
 				.map(|offset| textures::TexEntry::parse(&data[(*offset as usize)..]))
 				.collect::<Result<_>>()?;
 
-			Ok(Self {
-				num_textures,
-				offsets,
-				textures,
-			})
+			Ok(Self { num_textures, offsets, textures })
 		}
 	}
 
@@ -231,9 +220,8 @@ pub mod pnames {
 
 			let num_patches = parser.read_i32()?;
 
-			let pnames: Vec<WadString> = (0..num_patches)
-				.map(|_| parser.read_string())
-				.collect::<Result<_>>()?;
+			let pnames: Vec<WadString> =
+				(0..num_patches).map(|_| parser.read_string()).collect::<Result<_>>()?;
 
 			parser.finish()?;
 
@@ -264,9 +252,8 @@ pub mod patch {
 			let x_offset = parser.read_i16()?;
 			let y_offset = parser.read_i16()?;
 
-			let column_offsets: Vec<u32> = (0..width)
-				.map(|_| parser.read_u32())
-				.collect::<Result<_>>()?;
+			let column_offsets: Vec<u32> =
+				(0..width).map(|_| parser.read_u32()).collect::<Result<_>>()?;
 
 			let columns = column_offsets
 				.into_iter()
@@ -274,13 +261,7 @@ pub mod patch {
 				.map(patch::Column::parse)
 				.collect::<Result<_>>()?;
 
-			Ok(Self {
-				width,
-				height,
-				x_offset,
-				y_offset,
-				columns,
-			})
+			Ok(Self { width, height, x_offset, y_offset, columns })
 		}
 	}
 
@@ -305,10 +286,7 @@ pub mod patch {
 
 				parser.read_padding(1)?;
 
-				posts.push(patch::Post {
-					y_offset,
-					data: parser.read_slice(length)?.to_vec(),
-				});
+				posts.push(patch::Post { y_offset, data: parser.read_slice(length)?.to_vec() });
 
 				parser.read_padding(1)?;
 			}
