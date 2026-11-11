@@ -1,5 +1,6 @@
 use std::any::type_name;
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::str::FromStr;
 use thiserror::Error;
 
@@ -11,7 +12,7 @@ use thiserror::Error;
 /// let wad_str = WadString::from_bytes(*b"PLAYPAL\0").unwrap();
 /// assert_eq!(wad_str.to_string(), "PLAYPAL");
 /// ```
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct WadString {
 	bytes: [u8; 8],
 }
@@ -73,6 +74,14 @@ impl PartialEq for WadString {
 	}
 }
 
+impl Eq for WadString {}
+
+impl Hash for WadString {
+	fn hash<H: Hasher>(&self, state: &mut H) {
+		self.trimmed_bytes().hash(state);
+	}
+}
+
 impl PartialEq<&str> for WadString {
 	fn eq(&self, other: &&str) -> bool {
 		self.trimmed_bytes() == other.as_bytes()
@@ -103,6 +112,7 @@ macro_rules! wad_string {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use std::hash::{BuildHasher, RandomState};
 
 	#[test]
 	fn from_bytes_returns_ok() {
@@ -135,6 +145,14 @@ mod tests {
 		let b = WadString::from_bytes(*b"AB\0\0\0\0\0Z").unwrap();
 		assert_eq!(a, b);
 		assert_eq!(a, "AB");
+	}
+
+	#[test]
+	fn hash_ignores_bytes_after_null() {
+		let a = WadString::from_bytes(*b"AB\0\0\0\0\0\0").unwrap();
+		let b = WadString::from_bytes(*b"AB\0\0\0\0\0Z").unwrap();
+		let state = RandomState::new();
+		assert_eq!(state.hash_one(a), state.hash_one(b));
 	}
 
 	#[test]
