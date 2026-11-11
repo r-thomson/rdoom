@@ -11,7 +11,7 @@ use thiserror::Error;
 /// let wad_str = WadString::from_bytes(*b"PLAYPAL\0").unwrap();
 /// assert_eq!(wad_str.to_string(), "PLAYPAL");
 /// ```
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 pub struct WadString {
 	bytes: [u8; 8],
 }
@@ -23,6 +23,16 @@ impl WadString {
 		}
 
 		Ok(Self { bytes })
+	}
+
+	/// The bytes up to (but not including) the first null terminator.
+	fn trimmed_bytes(&self) -> &[u8] {
+		let len = self
+			.bytes
+			.iter()
+			.position(|&byte| byte == 0)
+			.unwrap_or(self.bytes.len());
+		&self.bytes[..len]
 	}
 }
 
@@ -61,9 +71,15 @@ impl fmt::Display for WadString {
 	}
 }
 
+impl PartialEq for WadString {
+	fn eq(&self, other: &Self) -> bool {
+		self.trimmed_bytes() == other.trimmed_bytes()
+	}
+}
+
 impl PartialEq<&str> for WadString {
 	fn eq(&self, other: &&str) -> bool {
-		self.to_string() == *other
+		self.trimmed_bytes() == other.as_bytes()
 	}
 }
 
@@ -93,32 +109,40 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn wad_string_from_bytes_returns_ok() {
+	fn from_bytes_returns_ok() {
 		WadString::from_bytes(*b"MYSTRING").unwrap();
 	}
 
 	#[test]
-	fn wad_string_from_bytes_returns_err_on_invalid_ascii() {
+	fn from_bytes_returns_err_on_invalid_ascii() {
 		WadString::from_bytes(*b"INVALID\x80").unwrap_err();
 	}
 
 	#[test]
-	fn wad_string_from_str_returns_ok() {
+	fn from_str_returns_ok() {
 		WadString::from_str("MYSTRING").unwrap();
 	}
 
 	#[test]
-	fn wad_string_from_str_returns_err_on_long_str() {
+	fn from_str_returns_err_on_long_str() {
 		WadString::from_str("TOODAMNLONG").unwrap_err();
 	}
 
 	#[test]
-	fn wad_string_from_str_returns_err_on_invalid_ascii() {
+	fn from_str_returns_err_on_invalid_ascii() {
 		WadString::from_str("INVALID§").unwrap_err();
 	}
 
 	#[test]
-	fn wad_string_display() {
+	fn eq_ignores_bytes_after_null() {
+		let a = WadString::from_bytes(*b"AB\0\0\0\0\0\0").unwrap();
+		let b = WadString::from_bytes(*b"AB\0\0\0\0\0Z").unwrap();
+		assert_eq!(a, b);
+		assert_eq!(a, "AB");
+	}
+
+	#[test]
+	fn display() {
 		let wad_str = WadString::from_bytes(*b"COLORMAP").unwrap();
 		assert_eq!(format!("{}", wad_str), "COLORMAP");
 

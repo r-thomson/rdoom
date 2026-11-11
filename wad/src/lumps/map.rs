@@ -18,7 +18,7 @@ pub mod things {
 
 	impl Lump for ThingsLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 			let mut things = Vec::with_capacity(data.len() / Thing::SIZE);
 
 			while parser.has_data_left() {
@@ -59,7 +59,7 @@ pub mod linedefs {
 
 	impl Lump for LinedefsLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 			let mut linedefs = Vec::with_capacity(data.len() / Linedef::SIZE);
 
 			while parser.has_data_left() {
@@ -104,7 +104,7 @@ pub mod sidedefs {
 
 	impl Lump for SidedefsLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 			let mut sidedefs = Vec::with_capacity(data.len() / Sidedef::SIZE);
 
 			while parser.has_data_left() {
@@ -147,7 +147,7 @@ pub mod vertexes {
 
 	impl Lump for VertexesLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 			let mut vertexes = Vec::with_capacity(data.len() / Vertex::SIZE);
 
 			while parser.has_data_left() {

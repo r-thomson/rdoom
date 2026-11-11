@@ -82,7 +82,7 @@ impl<'a> LumpParser<'a> {
 
 	/// Takes the next 8 bytes as a `WadString`.
 	pub fn read_string(&mut self) -> Result<WadString> {
-		return WadString::from_bytes(self.read_chunk()?).map_err(ParseError::InvalidString);
+		WadString::from_bytes(self.read_chunk()?).map_err(ParseError::InvalidString)
 	}
 
 	/// Checks if there are unread bytes remaining.

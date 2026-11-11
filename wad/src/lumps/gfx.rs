@@ -19,7 +19,7 @@ pub mod playpal {
 
 	impl Lump for PlaypalLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 
 			let mut palettes = Vec::with_capacity(data.len() / playpal::Palette::SIZE);
 			while parser.has_data_left() {
@@ -98,7 +98,7 @@ pub mod colormap {
 
 	impl Lump for ColormapLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 
 			let maps: Vec<_> = (0..Self::NUM_MAPS)
 				.map(|_| parser.read_chunk::<{ playpal::Palette::NUM_COLORS }>())
@@ -126,7 +126,7 @@ pub mod textures {
 
 	impl Lump for TexturesLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 
 			let num_textures = parser.read_i32()?;
 
@@ -163,7 +163,7 @@ pub mod textures {
 
 	impl TexEntry {
 		pub fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 
 			let name = parser.read_string()?;
 			let _masked = parser.read_i32()?;
@@ -227,7 +227,7 @@ pub mod pnames {
 
 	impl Lump for PnamesLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 
 			let num_patches = parser.read_i32()?;
 
@@ -257,7 +257,7 @@ pub mod patch {
 
 	impl Lump for PatchLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 
 			let width = parser.read_u16()?;
 			let height = parser.read_u16()?;
@@ -291,7 +291,7 @@ pub mod patch {
 
 	impl Column {
 		pub fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 			let mut posts = Vec::new();
 
 			loop {
@@ -335,7 +335,7 @@ pub mod flat {
 
 	impl Lump for FlatLump {
 		fn parse(data: &[u8]) -> Result<Self> {
-			let mut parser = LumpParser::new(&data);
+			let mut parser = LumpParser::new(data);
 			let data = parser.read_chunk::<4096>()?;
 			parser.finish()?;
 
