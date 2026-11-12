@@ -1,8 +1,8 @@
-use crate::arena::Arena;
 use crate::light::{Light, LightId};
 use crate::mobj::{Mobj, MobjId};
 use crate::mover::{Mover, MoverId};
 use crate::thinker::Thinker;
+use utils::arena::Arena;
 
 pub struct World {
 	/// Every world thinker in creation order.

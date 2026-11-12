@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 /// A generational arena that stores values in a contiguous array. Values are
 /// referenced via `Key`, which is returned on insert. Free slots are safely
 /// reused, keeping the in-memory representation compact.
-pub(crate) struct Arena<T> {
+pub struct Arena<T> {
 	slots: Vec<Slot<T>>,
 	/// Index of the most recently freed slot.
 	free_head_index: Option<u32>,

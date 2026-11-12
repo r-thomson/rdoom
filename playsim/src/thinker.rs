@@ -1,8 +1,8 @@
-use crate::arena::Key;
 use crate::light::{Light, LightId};
 use crate::mobj::{Mobj, MobjId};
 use crate::mover::{Mover, MoverId};
 use crate::world::World;
+use utils::arena;
 
 /// A thing that "thinks" every tic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,5 +27,5 @@ pub(crate) trait Think: Sized {
 	///
 	/// Thinkers can be removed during their own think; implementers are
 	/// responsible for handling this.
-	fn think(world: &mut World, id: Key<Self>);
+	fn think(world: &mut World, id: arena::Key<Self>);
 }

@@ -1,6 +1,6 @@
-use crate::arena;
 use crate::thinker::Think;
 use crate::world::World;
+use utils::arena;
 
 pub type MoverId = arena::Key<Mover>;
 

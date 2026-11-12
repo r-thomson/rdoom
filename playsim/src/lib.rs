@@ -1,6 +1,5 @@
 #![forbid(unsafe_code)]
 
-mod arena;
 pub mod light;
 pub mod mobj;
 pub mod mover;

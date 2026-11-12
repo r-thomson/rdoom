@@ -1,6 +1,9 @@
 [workspace]
-members = ["playsim",
-	"rdoom", "renderer",
+members = [
+	"playsim",
+	"rdoom",
+	"renderer",
+	"utils",
 	"wad",
 ]
 resolver = "2"

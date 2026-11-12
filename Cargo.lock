@@ -1256,6 +1256,7 @@ name = "playsim"
 version = "0.0.0"
 dependencies = [
  "glam",
+ "utils",
 ]
 
 [[package]]
@@ -1809,6 +1810,10 @@ name = "unicode-width"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
+
+[[package]]
+name = "utils"
+version = "0.1.0"
 
 [[package]]
 name = "version_check"

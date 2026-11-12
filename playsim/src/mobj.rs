@@ -1,11 +1,12 @@
-use crate::arena;
 use crate::thinker::Think;
 use crate::world::World;
 use glam::Vec3;
+use utils::arena;
 
 pub type MobjId = arena::Key<Mobj>;
 
-/// A map object: monsters, projectiles, decorations, etc. Also called "things".
+/// A map object: monsters, projectiles, decorations, etc. Called "things" then
+/// they are placed in the map.
 #[derive(Debug, Clone, Default)]
 #[allow(dead_code)]
 pub struct Mobj {
