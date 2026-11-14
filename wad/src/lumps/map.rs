@@ -47,6 +47,17 @@ pub mod things {
 	impl Thing {
 		pub const SIZE: usize = 10;
 	}
+
+	/// Present on skills 1 and 2.
+	pub const EASY: i16 = 0x0001;
+	/// Present on skill 3.
+	pub const NORMAL: i16 = 0x0002;
+	/// Present on skills 4 and 5.
+	pub const HARD: i16 = 0x0004;
+	/// A monster waits until it sees a player.
+	pub const AMBUSH: i16 = 0x0008;
+	/// Present in multiplayer only.
+	pub const NOT_SINGLE: i16 = 0x0010;
 }
 
 pub mod linedefs {
@@ -92,6 +103,28 @@ pub mod linedefs {
 	impl Linedef {
 		pub const SIZE: usize = 14;
 	}
+
+	/// The sidedef number that means "no sidedef".
+	pub const NO_SIDEDEF: i16 = -1;
+
+	/// Blocks players and monsters.
+	pub const BLOCKING: i16 = 0x0001;
+	/// Blocks monsters.
+	pub const BLOCK_MONSTERS: i16 = 0x0002;
+	/// Has a back side.
+	pub const TWO_SIDED: i16 = 0x0004;
+	/// Upper texture is unpegged.
+	pub const DONT_PEG_TOP: i16 = 0x0008;
+	/// Lower texture is unpegged.
+	pub const DONT_PEG_BOTTOM: i16 = 0x0010;
+	/// Drawn as one-sided on the automap.
+	pub const SECRET: i16 = 0x0020;
+	/// Blocks sound from traveling through it (after one more line).
+	pub const SOUND_BLOCK: i16 = 0x0040;
+	/// Never shown on the automap.
+	pub const DONT_DRAW: i16 = 0x0080;
+	/// Always shown on the automap.
+	pub const MAPPED: i16 = 0x0100;
 }
 
 pub mod sidedefs {
