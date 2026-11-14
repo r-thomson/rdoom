@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod lump_parser;
 pub mod lumps;
 mod wad;

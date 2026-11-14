@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::WindowEvent;
