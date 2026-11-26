@@ -1,0 +1,10 @@
+[package]
+name = "levels"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+glam = "0.34.2"
+thiserror = "2.0.18"
+utils = { path = "../utils" }
+wad = { path = "../wad" }
