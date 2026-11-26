@@ -26,8 +26,8 @@ pub mod things {
 					x_pos: parser.read_i16()?,
 					y_pos: parser.read_i16()?,
 					angle: parser.read_i16()?,
-					doomed_num: parser.read_i16()?,
-					flags: parser.read_i16()?,
+					doomed_num: parser.read_u16()?,
+					flags: parser.read_u16()?,
 				});
 			}
 
@@ -40,8 +40,8 @@ pub mod things {
 		pub x_pos: i16,
 		pub y_pos: i16,
 		pub angle: i16,
-		pub doomed_num: i16,
-		pub flags: i16,
+		pub doomed_num: u16,
+		pub flags: u16,
 	}
 
 	impl Thing {
@@ -49,15 +49,15 @@ pub mod things {
 	}
 
 	/// Present on skills 1 and 2.
-	pub const EASY: i16 = 0x0001;
+	pub const EASY: u16 = 0x0001;
 	/// Present on skill 3.
-	pub const NORMAL: i16 = 0x0002;
+	pub const NORMAL: u16 = 0x0002;
 	/// Present on skills 4 and 5.
-	pub const HARD: i16 = 0x0004;
+	pub const HARD: u16 = 0x0004;
 	/// A monster waits until it sees a player.
-	pub const AMBUSH: i16 = 0x0008;
+	pub const AMBUSH: u16 = 0x0008;
 	/// Present in multiplayer only.
-	pub const NOT_SINGLE: i16 = 0x0010;
+	pub const NOT_SINGLE: u16 = 0x0010;
 }
 
 pub mod linedefs {
@@ -75,13 +75,13 @@ pub mod linedefs {
 
 			while parser.has_data_left() {
 				linedefs.push(Linedef {
-					vertex_1: parser.read_i16()?,
-					vertex_2: parser.read_i16()?,
-					flags: parser.read_i16()?,
-					special: parser.read_i16()?,
-					tag: parser.read_i16()?,
-					front_sidedef: parser.read_i16()?,
-					back_sidedef: parser.read_i16()?,
+					vertex_1: parser.read_u16()?,
+					vertex_2: parser.read_u16()?,
+					flags: parser.read_u16()?,
+					special: parser.read_u16()?,
+					tag: parser.read_u16()?,
+					front_sidedef: parser.read_u16()?,
+					back_sidedef: parser.read_u16()?,
 				});
 			}
 
@@ -91,13 +91,13 @@ pub mod linedefs {
 
 	#[derive(Debug, PartialEq)]
 	pub struct Linedef {
-		pub vertex_1: i16,
-		pub vertex_2: i16,
-		pub flags: i16,
-		pub special: i16,
-		pub tag: i16,
-		pub front_sidedef: i16,
-		pub back_sidedef: i16,
+		pub vertex_1: u16,
+		pub vertex_2: u16,
+		pub flags: u16,
+		pub special: u16,
+		pub tag: u16,
+		pub front_sidedef: u16,
+		pub back_sidedef: u16,
 	}
 
 	impl Linedef {
@@ -105,26 +105,26 @@ pub mod linedefs {
 	}
 
 	/// The sidedef number that means "no sidedef".
-	pub const NO_SIDEDEF: i16 = -1;
+	pub const NO_SIDEDEF: u16 = 0xFFFF;
 
 	/// Blocks players and monsters.
-	pub const BLOCKING: i16 = 0x0001;
+	pub const BLOCKING: u16 = 0x0001;
 	/// Blocks monsters.
-	pub const BLOCK_MONSTERS: i16 = 0x0002;
+	pub const BLOCK_MONSTERS: u16 = 0x0002;
 	/// Has a back side.
-	pub const TWO_SIDED: i16 = 0x0004;
+	pub const TWO_SIDED: u16 = 0x0004;
 	/// Upper texture is unpegged.
-	pub const DONT_PEG_TOP: i16 = 0x0008;
+	pub const DONT_PEG_TOP: u16 = 0x0008;
 	/// Lower texture is unpegged.
-	pub const DONT_PEG_BOTTOM: i16 = 0x0010;
+	pub const DONT_PEG_BOTTOM: u16 = 0x0010;
 	/// Drawn as one-sided on the automap.
-	pub const SECRET: i16 = 0x0020;
+	pub const SECRET: u16 = 0x0020;
 	/// Blocks sound from traveling through it (after one more line).
-	pub const SOUND_BLOCK: i16 = 0x0040;
+	pub const SOUND_BLOCK: u16 = 0x0040;
 	/// Never shown on the automap.
-	pub const DONT_DRAW: i16 = 0x0080;
+	pub const DONT_DRAW: u16 = 0x0080;
 	/// Always shown on the automap.
-	pub const MAPPED: i16 = 0x0100;
+	pub const MAPPED: u16 = 0x0100;
 }
 
 pub mod sidedefs {
@@ -147,7 +147,7 @@ pub mod sidedefs {
 					upper_tex: parser.read_string()?,
 					mid_tex: parser.read_string()?,
 					lower_tex: parser.read_string()?,
-					sector: parser.read_i16()?,
+					sector: parser.read_u16()?,
 				});
 			}
 
@@ -162,7 +162,7 @@ pub mod sidedefs {
 		pub upper_tex: WadString,
 		pub mid_tex: WadString,
 		pub lower_tex: WadString,
-		pub sector: i16,
+		pub sector: u16,
 	}
 
 	impl Sidedef {
@@ -225,8 +225,8 @@ pub mod sectors {
 					floor_flat: parser.read_string()?,
 					ceiling_flat: parser.read_string()?,
 					light_level: parser.read_i16()?,
-					special: parser.read_i16()?,
-					tag: parser.read_i16()?,
+					special: parser.read_u16()?,
+					tag: parser.read_u16()?,
 				});
 			}
 
@@ -241,8 +241,8 @@ pub mod sectors {
 		pub floor_flat: WadString,
 		pub ceiling_flat: WadString,
 		pub light_level: i16,
-		pub special: i16,
-		pub tag: i16,
+		pub special: u16,
+		pub tag: u16,
 	}
 
 	impl Sector {
