@@ -1,4 +1,6 @@
-use crate::WadString;
+use crate::lumps::{LinedefsLump, SectorsLump, SidedefsLump, ThingsLump, VertexesLump};
+use crate::map_data::MAP_LUMP_NAMES;
+use crate::{Lump, MapData, ParseError, WadString};
 use std::io;
 use std::io::SeekFrom;
 use std::io::prelude::*;
@@ -35,6 +37,57 @@ impl Wad {
 
 		Ok(Wad { header, directory })
 	}
+
+	/// Returns the last lump called `name`.
+	pub fn find_lump(&self, name: WadString) -> Option<&WadDirectoryEntry> {
+		self.find_lump_index(name).map(|index| &self.directory[index])
+	}
+
+	/// Returns the index of the last lump called `name`.
+	pub fn find_lump_index(&self, name: WadString) -> Option<usize> {
+		self.directory.iter().rposition(|entry| entry.lump_name == name)
+	}
+
+	/// Returns the lumps that follow the last map marker lump called `name`.
+	fn map_lumps(&self, name: WadString) -> Option<&[WadDirectoryEntry]> {
+		let marker_index = self.find_lump_index(name)?;
+		let lumps = &self.directory[(marker_index + 1)..];
+		// Slice all the following lumps with a map lump name
+		lumps.split(|entry| !MAP_LUMP_NAMES.iter().any(|&lump| entry.lump_name == lump)).next()
+	}
+
+	/// Reads and parses all relevant lumps for the given map.
+	pub fn read_map<T: Read + Seek>(
+		&self,
+		reader: &mut T,
+		name: WadString,
+	) -> Result<MapData, MapError> {
+		let lumps = self.map_lumps(name).ok_or(MapError::NotFound)?;
+		let buf = &mut Vec::new();
+
+		Ok(MapData {
+			things: read_map_lump::<ThingsLump, _>("THINGS", lumps, reader, buf)?.things,
+			linedefs: read_map_lump::<LinedefsLump, _>("LINEDEFS", lumps, reader, buf)?.linedefs,
+			sidedefs: read_map_lump::<SidedefsLump, _>("SIDEDEFS", lumps, reader, buf)?.sidedefs,
+			vertexes: read_map_lump::<VertexesLump, _>("VERTEXES", lumps, reader, buf)?.vertexes,
+			sectors: read_map_lump::<SectorsLump, _>("SECTORS", lumps, reader, buf)?.sectors,
+		})
+	}
+}
+
+fn read_map_lump<L: Lump, T: Read + Seek>(
+	name: &'static str,
+	lumps: &[WadDirectoryEntry],
+	reader: &mut T,
+	buf: &mut Vec<u8>,
+) -> Result<L, MapError> {
+	let Some(entry) = lumps.iter().find(|entry| entry.lump_name == name) else {
+		return Err(MapError::MissingLump(name));
+	};
+
+	buf.resize(entry.size_bytes as usize, 0);
+	entry.read_lump(reader, buf).map_err(MapError::IoError)?;
+	L::parse(buf).map_err(|error| MapError::ParseError { lump: name, error })
 }
 
 #[derive(Debug)]
@@ -74,7 +127,7 @@ impl WadType {
 	}
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WadDirectoryEntry {
 	pub offset_bytes: i32,
 	pub size_bytes: i32,
@@ -116,9 +169,23 @@ pub enum WadError {
 	IoError(io::Error),
 }
 
+#[non_exhaustive]
+#[derive(Debug, Error)]
+pub enum MapError {
+	#[error("map not found")]
+	NotFound,
+	#[error("map has no {0} lump")]
+	MissingLump(&'static str),
+	#[error("invalid {lump} lump: {error}")]
+	ParseError { lump: &'static str, error: ParseError },
+	#[error("I/O error: {0}")]
+	IoError(io::Error),
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::wad_string;
 
 	#[test]
 	fn wad_header_from_bytes() {
@@ -175,5 +242,53 @@ mod tests {
 			lump_name: WadString::from_bytes(*b"S_START\0").unwrap(),
 		};
 		assert!(virtual_entry.is_virtual());
+	}
+
+	fn wad_with_entries(names: &[&str]) -> Wad {
+		let header = WadHeader {
+			iwad_or_pwad: WadType::PWAD,
+			num_lumps: names.len().try_into().unwrap(),
+			directory_offset_bytes: 0,
+		};
+		let entry = |name: &&str| WadDirectoryEntry {
+			offset_bytes: 0,
+			size_bytes: 0,
+			lump_name: name.parse().unwrap(),
+		};
+		Wad { header, directory: names.iter().map(entry).collect() }
+	}
+
+	#[test]
+	fn find_lump_index() {
+		let wad = wad_with_entries(&["PLAYPAL", "COLORMAP", "PLAYPAL"]);
+
+		assert_eq!(wad.find_lump_index(wad_string!("COLORMAP")), Some(1));
+		assert_eq!(wad.find_lump_index(wad_string!("PLAYPAL")), Some(2));
+		assert_eq!(wad.find_lump_index(wad_string!("ENDOOM")), None);
+	}
+
+	#[test]
+	fn find_lump() {
+		let wad = wad_with_entries(&["PLAYPAL", "COLORMAP", "PLAYPAL"]);
+
+		let entry = wad.find_lump(wad_string!("PLAYPAL")).unwrap();
+		assert!(std::ptr::eq(entry, &wad.directory[2]));
+		assert_eq!(wad.find_lump(wad_string!("ENDOOM")), None);
+	}
+
+	#[test]
+	fn map_lumps() {
+		let wad = wad_with_entries(&["E1M1", "THINGS", "LINEDEFS", "E1M2", "THINGS", "PLAYPAL"]);
+
+		assert_eq!(wad.map_lumps(wad_string!("E1M1")), Some(&wad.directory[1..3]));
+		assert_eq!(wad.map_lumps(wad_string!("E1M2")), Some(&wad.directory[4..5]));
+		assert_eq!(wad.map_lumps(wad_string!("E1M3")), None);
+	}
+
+	#[test]
+	fn read_map() {
+		let wad = wad_with_entries(&[&["E1M1"][..], &MAP_LUMP_NAMES[..]].concat());
+		// The lumps are empty, so nothing is actually read from `reader`
+		wad.read_map(&mut io::Cursor::new([]), wad_string!("E1M1")).unwrap();
 	}
 }
