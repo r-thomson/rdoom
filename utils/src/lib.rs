@@ -2,4 +2,5 @@
 
 pub mod angle;
 pub mod arena;
+pub mod itertools;
 pub mod typed_index;
