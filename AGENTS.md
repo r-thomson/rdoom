@@ -10,3 +10,4 @@
 
 * Find simple and elegant solutions; don't over-engineer.
 * Avoid the "`Deref` polymorphism" anti-pattern.
+* When writing temporary/placeholder code, clearly mark it with a TODO comment
