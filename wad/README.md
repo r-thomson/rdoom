@@ -1,4 +1,4 @@
-# `wad` Package
+# wad Crate
 
 Handles WAD/lump parsing.
 
