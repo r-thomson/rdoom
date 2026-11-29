@@ -4,6 +4,7 @@ use super::EPSILON;
 use crate::level::{Line, LineId, SectorId, Side, Vertex};
 use glam::DVec2;
 use std::collections::HashSet;
+use utils::geometry::DRect;
 use utils::itertools::IteratorExt;
 
 /// How far the outermost leaves' starting cell extends past the map.
@@ -97,11 +98,10 @@ fn initial_segs(vertices: &[Vertex], lines: &[Line], sides: &[Side]) -> Vec<Seg>
 
 /// Returns a counterclockwise rectangle around every vertex, with a margin.
 fn bounding_cell(vertices: &[Vertex]) -> Vec<DVec2> {
-	let (min, max) = (vertices.iter().map(|vertex| vertex.pos.as_dvec2()))
-		.fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(min, max), p| (min.min(p), max.max(p)));
-	let (min, max) = if min.x <= max.x { (min, max) } else { (DVec2::ZERO, DVec2::ZERO) };
-	let (min, max) = (min - MARGIN, max + MARGIN);
-	vec![min, DVec2::new(max.x, min.y), max, DVec2::new(min.x, max.y)]
+	let points = vertices.iter().map(|vertex| vertex.pos.as_dvec2());
+	let bounds =
+		DRect::bounding_box(points).unwrap_or(DRect { min: DVec2::ZERO, max: DVec2::ZERO });
+	bounds.expand(MARGIN).corners().into()
 }
 
 struct BspBuilder<'a> {
