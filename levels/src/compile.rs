@@ -1,8 +1,15 @@
-use crate::level::{Level, Line, LineId, Sector, SectorId, Side, SideId, Thing, Vertex, VertexId};
-use crate::level_state::{LevelState, LineState, SectorState, SideState};
-use crate::partition::partition;
+//! Compiles a map's records into a `Level` and its starting `LevelState`.
+
+mod lines;
+mod sectors;
+mod subsectors;
+
+use crate::level::{Level, Thing, Vertex};
+use crate::level_state::LevelState;
 use glam::Vec2;
-use std::collections::{BTreeMap, HashMap};
+use lines::{compile_line, compile_side};
+use sectors::{compile_sector, group_lines_by_sector, warn_for_unclosed_sectors};
+use subsectors::build_subsectors;
 use thiserror::Error;
 use utils::angle::Angle;
 use wad::{MapData, lumps};
@@ -88,7 +95,7 @@ pub fn compile(map: &MapData) -> Result<CompiledLevel, CompileError> {
 	group_lines_by_sector(&mut sectors, &lines, &sides);
 	warn_for_unclosed_sectors(&vertices, &lines, &sides, &mut warnings);
 
-	let subsectors = partition(&mut vertices, &lines, &sides, &mut warnings);
+	let subsectors = build_subsectors(&mut vertices, &lines, &sides, &mut warnings);
 
 	let things = map.things.iter().map(compile_thing).collect();
 
@@ -101,105 +108,6 @@ pub fn compile(map: &MapData) -> Result<CompiledLevel, CompileError> {
 
 fn compile_vertex(record: &lumps::vertexes::Vertex) -> Vertex {
 	Vertex { pos: Vec2::new(record.x.into(), record.y.into()) }
-}
-
-fn compile_sector(
-	sector_num: usize,
-	record: &lumps::sectors::Sector,
-	warnings: &mut Vec<CompileWarning>,
-) -> (Sector, SectorState) {
-	let light = u8::try_from(record.light_level).unwrap_or_else(|_| {
-		let light = record.light_level;
-		warnings.push(CompileWarning::LightOutOfRange { sector: sector_num, light });
-		record.light_level.clamp(0, 255) as u8
-	});
-
-	(
-		Sector { tag: record.tag, lines: Box::default() },
-		SectorState {
-			floor_height: record.floor_height.into(),
-			ceiling_height: record.ceiling_height.into(),
-			light,
-			special: record.special,
-		},
-	)
-}
-
-fn compile_side(
-	sidedef_num: usize,
-	record: &lumps::sidedefs::Sidedef,
-	sector_count: usize,
-	warnings: &mut Vec<CompileWarning>,
-) -> (Side, SideState) {
-	let sector = checked_index(record.sector, sector_count).unwrap_or_else(|| {
-		warnings
-			.push(CompileWarning::MissingSector { sidedef: sidedef_num, sector: record.sector });
-		0
-	});
-
-	(Side { sector: SectorId::new(sector) }, SideState {})
-}
-
-/// Returns `None` if it has no usable vertices or front side.
-fn compile_line(
-	linedef_num: usize,
-	record: &lumps::linedefs::Linedef,
-	vertex_count: usize,
-	side_count: usize,
-	warnings: &mut Vec<CompileWarning>,
-) -> Option<(Line, LineState)> {
-	let (v1, v2) = match (
-		checked_index(record.vertex_1, vertex_count),
-		checked_index(record.vertex_2, vertex_count),
-	) {
-		(Some(v1), Some(v2)) => (v1, v2),
-		(None, _) => {
-			let vertex = record.vertex_1;
-			warnings.push(CompileWarning::MissingVertex { linedef: linedef_num, vertex });
-			return None;
-		}
-		(_, None) => {
-			let vertex = record.vertex_2;
-			warnings.push(CompileWarning::MissingVertex { linedef: linedef_num, vertex });
-			return None;
-		}
-	};
-
-	let Some(front) = checked_index(record.front_sidedef, side_count) else {
-		let sidedef = record.front_sidedef;
-		warnings.push(CompileWarning::MissingFrontSide { linedef: linedef_num, sidedef });
-		return None;
-	};
-
-	let back = match checked_index(record.back_sidedef, side_count) {
-		Some(back) => Some(SideId::new(back)),
-		None if record.back_sidedef == lumps::linedefs::NO_SIDEDEF => None,
-		None => {
-			let sidedef = record.back_sidedef;
-			warnings.push(CompileWarning::MissingBackSide { linedef: linedef_num, sidedef });
-			None
-		}
-	};
-
-	let has = |flag| record.flags & flag != 0;
-	Some((
-		Line {
-			v1: VertexId::new(v1),
-			v2: VertexId::new(v2),
-			front: SideId::new(front),
-			back,
-			tag: record.tag,
-			two_sided: has(lumps::linedefs::TWO_SIDED),
-			upper_unpegged: has(lumps::linedefs::DONT_PEG_TOP),
-			lower_unpegged: has(lumps::linedefs::DONT_PEG_BOTTOM),
-			blocking: has(lumps::linedefs::BLOCKING),
-			block_monsters: has(lumps::linedefs::BLOCK_MONSTERS),
-			block_sound: has(lumps::linedefs::SOUND_BLOCK),
-			secret: has(lumps::linedefs::SECRET),
-			not_on_map: has(lumps::linedefs::DONT_DRAW),
-		},
-		LineState { mapped: has(lumps::linedefs::MAPPED), special: record.special },
-	))
 }
 
 fn compile_thing(record: &lumps::things::Thing) -> Thing {
@@ -216,68 +124,7 @@ fn compile_thing(record: &lumps::things::Thing) -> Thing {
 	}
 }
 
-fn group_lines_by_sector(sectors: &mut [Sector], lines: &[Line], sides: &[Side]) {
-	let mut lines_by_sector = vec![Vec::new(); sectors.len()];
-	for (i, line) in lines.iter().enumerate() {
-		let id = LineId::new(i);
-		let front_sector = sides[line.front].sector;
-		lines_by_sector[front_sector.index()].push(id);
-
-		if let Some(back_sector) = line.back.map(|back| sides[back].sector)
-			&& back_sector != front_sector
-		{
-			lines_by_sector[back_sector.index()].push(id);
-		}
-	}
-
-	for (sector, lines) in sectors.iter_mut().zip(lines_by_sector) {
-		sector.lines = lines.into_boxed_slice();
-	}
-}
-
-fn warn_for_unclosed_sectors(
-	vertices: &[Vertex],
-	lines: &[Line],
-	sides: &[Side],
-	warnings: &mut Vec<CompileWarning>,
-) {
-	let key = |sector: SectorId, vertex: VertexId| {
-		// Keyed by vertex position, not ID, so overlapping vertices still join up
-		(sector, vertices[vertex].pos.to_array().map(f32::to_bits))
-	};
-	let mut balance = HashMap::new();
-	for line in lines {
-		let front = sides[line.front].sector;
-		let back = line.back.map(|back| sides[back].sector);
-		if back == Some(front) {
-			continue; // Totally inside the sector, doesn't count
-		}
-
-		// For a closed sector, as many sides start at each point as end there
-		*balance.entry(key(front, line.v1)).or_insert(0) += 1;
-		*balance.entry(key(front, line.v2)).or_insert(0) -= 1;
-		if let Some(back) = back {
-			*balance.entry(key(back, line.v1)).or_insert(0) -= 1;
-			*balance.entry(key(back, line.v2)).or_insert(0) += 1;
-		}
-	}
-
-	// The open ends: points where more of a sector's sides start than end, or
-	// the other way round
-	let mut sector_gaps: BTreeMap<SectorId, Vec<Vec2>> = BTreeMap::new();
-	for ((sector, pos), balance) in balance {
-		if balance != 0 {
-			sector_gaps.entry(sector).or_default().push(Vec2::from_array(pos.map(f32::from_bits)));
-		}
-	}
-
-	for (sector, mut gaps) in sector_gaps {
-		gaps.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
-		warnings.push(CompileWarning::UnclosedSector { sector: sector.index(), gaps });
-	}
-}
-
-/// `raw` as an index into `count` records, or `None` if it's out of range.
+/// Returns `raw` as an index into `count` records, or `None` if out of range.
 fn checked_index(raw: u16, count: usize) -> Option<usize> {
 	let index = usize::from(raw);
 	(index < count).then_some(index)
@@ -298,7 +145,7 @@ fn list_points(points: &[Vec2]) -> String {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::level::{LineId, ThingId};
+	use crate::level::{LineId, SectorId, SideId, ThingId, VertexId};
 	use wad::wad_string;
 
 	fn vertex(x: i16, y: i16) -> lumps::vertexes::Vertex {

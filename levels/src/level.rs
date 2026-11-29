@@ -120,6 +120,8 @@ pub struct Level {
 }
 
 impl Level {
+	/// Returns every vertex in the level. The map's own vertices come first,
+	/// followed by vertices added while building subsectors.
 	pub fn vertices(&self) -> &[Vertex] {
 		&self.vertices
 	}
@@ -152,7 +154,7 @@ impl Level {
 		self.lines[line].back.map(|back| self.sides[back].sector)
 	}
 
-	/// Returns the sector whose floor is at `pos`.
+	/// Returns the sector whose floor is at `pos`, or `None` if in void space.
 	///
 	/// If a point lies exactly on an edge between two subsectors, this function
 	/// chooses the sector whose edge runs upward (or rightward, if horizontal).
