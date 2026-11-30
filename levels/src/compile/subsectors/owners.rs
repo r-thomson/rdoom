@@ -74,12 +74,12 @@ pub(super) fn assign_owners(
 
 /// Returns whether the edge `a` → `b` lies along `seg`, within `EPSILON`.
 fn covers(seg: &Seg, a: DVec2, b: DVec2) -> bool {
-	let plane = seg.plane();
-	let along = ((a + b) / 2.0 - seg.start).dot(plane.dir());
+	let plane = seg.segment.line();
+	let along = seg.segment.along((a + b) / 2.0);
 	plane.side_of(a, EPSILON) == geometry::LineSide::On
 		&& plane.side_of(b, EPSILON) == geometry::LineSide::On
 		&& along >= -EPSILON
-		&& along <= seg.length() + EPSILON
+		&& along <= seg.segment.length() + EPSILON
 }
 
 /// Disjoint sets of leaves, as a union–find forest. Each set's root is its
@@ -115,8 +115,7 @@ mod tests {
 
 	fn seg(start: (f64, f64), end: (f64, f64), sector: usize) -> Seg {
 		Seg {
-			start: DVec2::from(start),
-			end: DVec2::from(end),
+			segment: geometry::DSegment { start: DVec2::from(start), end: DVec2::from(end) },
 			line: LineId::new(0),
 			sector: SectorId::new(sector),
 		}

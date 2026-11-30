@@ -6,6 +6,7 @@ use super::partition::Leaf;
 use crate::level::{Vertex, VertexId};
 use glam::DVec2;
 use std::collections::HashMap;
+use utils::geometry;
 use utils::itertools::IteratorExt;
 
 /// Returns each leaf's corners as vertices, welding corners within `EPSILON`
@@ -121,11 +122,10 @@ impl<'a> VerticesByX<'a> {
 	/// of the edge between them, from `a` to `b`, one per position.
 	fn on_edge(&self, a: VertexId, b: VertexId) -> Vec<VertexId> {
 		let (pa, pb) = (self.vertices[a].pos.as_dvec2(), self.vertices[b].pos.as_dvec2());
-		let length = pa.distance(pb);
-		if length <= EPSILON {
+		let edge = geometry::DSegment { start: pa, end: pb };
+		if edge.length() <= EPSILON {
 			return Vec::new();
 		}
-		let dir = (pb - pa) / length;
 
 		let min_x = pa.x.min(pb.x) - EPSILON;
 		let max_x = pa.x.max(pb.x) + EPSILON;
@@ -133,13 +133,9 @@ impl<'a> VerticesByX<'a> {
 
 		let mut found: Vec<(f64, VertexId)> = (self.sorted[start..].iter())
 			.take_while(|&&(x, _)| x <= max_x)
-			.filter_map(|&(_, id)| {
-				let offset = self.vertices[id].pos.as_dvec2() - pa;
-				let along = offset.dot(dir);
-				let across = offset.perp_dot(dir).abs();
-				(across <= EPSILON && along > EPSILON && along < length - EPSILON)
-					.then_some((along, id))
-			})
+			.map(|&(_, id)| (self.vertices[id].pos.as_dvec2(), id))
+			.filter(|&(p, _)| edge.contains(p, EPSILON))
+			.map(|(p, id)| (edge.along(p), id))
 			.collect();
 		found.sort_by(|a, b| a.0.total_cmp(&b.0));
 

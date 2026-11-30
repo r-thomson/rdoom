@@ -71,6 +71,67 @@ impl DLine {
 	}
 }
 
+/// A finite line segment from `start` to `end`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DSegment {
+	pub start: DVec2,
+	pub end: DVec2,
+}
+
+impl DSegment {
+	pub fn length(self) -> f64 {
+		self.start.distance(self.end)
+	}
+
+	/// Returns the infinite line through the segment, running from `start` to `end`.
+	///
+	/// The segment must have nonzero length.
+	pub fn line(self) -> DLine {
+		DLine::through(self.start, self.end)
+	}
+
+	/// Returns the point `t` of the way from `start` (0) to `end` (1).
+	pub fn point_at(self, t: f64) -> DVec2 {
+		self.start.lerp(self.end, t)
+	}
+
+	/// Returns the segment from `start` to `point_at(t)`, and from that point to `end`.
+	pub fn split_at(self, t: f64) -> (DSegment, DSegment) {
+		let mid = self.point_at(t);
+		(DSegment { start: self.start, end: mid }, DSegment { start: mid, end: self.end })
+	}
+
+	/// Returns the length of `p`'s projection onto the segment. Negative values are before
+	/// `start`, and values greater than `length()` are past the end.
+	///
+	/// The segment must have nonzero length.
+	///
+	/// ```
+	/// # use glam::DVec2;
+	/// # use utils::geometry::DSegment;
+	/// let segment = DSegment { start: DVec2::new(1.0, 0.0), end: DVec2::new(5.0, 0.0) };
+	/// assert_eq!(segment.along(DVec2::new(3.0, -2.0)), 2.0);
+	/// assert_eq!(segment.along(DVec2::new(0.0, 7.0)), -1.0);
+	/// ```
+	pub fn along(self, p: DVec2) -> f64 {
+		let span = self.end - self.start;
+		(p - self.start).dot(span) / span.length()
+	}
+
+	/// Returns whether `p` lies on the segment, strictly between its ends.
+	///
+	/// Points within `eps` of the segment count as on it.
+	pub fn contains(self, p: DVec2, eps: f64) -> bool {
+		let span = self.end - self.start;
+		let length = span.length();
+		let offset = p - self.start;
+
+		let along = offset.dot(span) / length;
+		let across = offset.perp_dot(span).abs() / length;
+		across <= eps && along > eps && along < length - eps
+	}
+}
+
 /// An axis-aligned rectangle, from its lowest corner `min` to its highest
 /// corner `max`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,7 +141,6 @@ pub struct DRect {
 }
 
 impl DRect {
-	/// A zero-size rectangle at the origin.
 	pub const ZERO: Self = DRect { min: DVec2::ZERO, max: DVec2::ZERO };
 
 	/// Returns the smallest rectangle containing every point in `points`, or
@@ -187,6 +247,40 @@ mod tests {
 		assert_eq!(line.side_of(p, EPS), LineSide::Front);
 		assert_eq!(line.reversed().side_of(p, EPS), LineSide::Back);
 		assert_eq!(line.reversed().dir(), -DVec2::Y);
+	}
+
+	#[test]
+	fn split_meets_in_the_middle() {
+		let segment = DSegment { start: DVec2::ZERO, end: DVec2::new(4.0, 8.0) };
+		let (first, second) = segment.split_at(0.25);
+		assert_eq!(first, DSegment { start: DVec2::ZERO, end: DVec2::new(1.0, 2.0) });
+		assert_eq!(second, DSegment { start: DVec2::new(1.0, 2.0), end: DVec2::new(4.0, 8.0) });
+	}
+
+	#[test]
+	fn along_measures_from_start_on_either_side() {
+		let segment = DSegment { start: DVec2::new(0.0, 10.0), end: DVec2::new(0.0, 20.0) };
+		assert_eq!(segment.along(DVec2::new(3.0, 15.0)), 5.0);
+		assert_eq!(segment.along(DVec2::new(-3.0, 15.0)), 5.0);
+		assert_eq!(segment.along(DVec2::new(-3.0, 5.0)), -5.0);
+		assert_eq!(segment.along(DVec2::new(0.0, 25.0)), 15.0);
+	}
+
+	#[test]
+	fn contains_only_points_between_the_ends() {
+		let segment = DSegment { start: DVec2::ZERO, end: DVec2::new(1.0, 0.0) };
+		assert!(segment.contains(DVec2::new(0.5, 0.0), EPS));
+		assert!(segment.contains(DVec2::new(0.5, EPS / 2.0), EPS));
+		assert!(!segment.contains(DVec2::new(0.5, EPS * 2.0), EPS));
+		assert!(!segment.contains(DVec2::new(EPS / 2.0, 0.0), EPS));
+		assert!(!segment.contains(DVec2::new(1.0, 0.0), EPS));
+		assert!(!segment.contains(DVec2::new(1.5, 0.0), EPS));
+	}
+
+	#[test]
+	fn zero_length_segment_contains_nothing() {
+		let segment = DSegment { start: DVec2::ONE, end: DVec2::ONE };
+		assert!(!segment.contains(DVec2::ONE, EPS));
 	}
 
 	#[test]

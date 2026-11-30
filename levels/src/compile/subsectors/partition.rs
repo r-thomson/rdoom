@@ -23,21 +23,9 @@ pub(super) struct Leaf {
 /// A piece of one side of a line. Its sector is to its right.
 #[derive(Debug, Clone)]
 pub(super) struct Seg {
-	pub(super) start: DVec2,
-	pub(super) end: DVec2,
+	pub(super) segment: geometry::DSegment,
 	pub(super) line: LineId,
 	pub(super) sector: SectorId,
-}
-
-impl Seg {
-	/// Returns the half-plane on this seg's side of its line.
-	pub(super) fn plane(&self) -> geometry::DLine {
-		geometry::DLine::through(self.start, self.end)
-	}
-
-	pub(super) fn length(&self) -> f64 {
-		self.start.distance(self.end)
-	}
 }
 
 /// Cuts the map into convex leaves, each of whose segs all face into it.
@@ -62,9 +50,11 @@ fn initial_segs(vertices: &[Vertex], lines: &[Line], sides: &[Side]) -> Vec<Seg>
 			continue;
 		}
 
-		segs.push(Seg { start: v1, end: v2, line: line_id, sector: front });
+		let segment = geometry::DSegment { start: v1, end: v2 };
+		segs.push(Seg { segment, line: line_id, sector: front });
 		if let Some(back) = back {
-			segs.push(Seg { start: v2, end: v1, line: line_id, sector: back });
+			let segment = geometry::DSegment { start: v2, end: v1 };
+			segs.push(Seg { segment, line: line_id, sector: back });
 		}
 	}
 	segs
@@ -88,8 +78,9 @@ impl BspBuilder<'_> {
 	fn build(&mut self, segs: Vec<Seg>, cell: Vec<DVec2>) {
 		let Some(line) = self.choose_partition(&segs) else {
 			// The leaf's polygon is the cell cut down to its segs' side of each
-			let polygon = (segs.iter())
-				.fold(cell, |polygon, seg| geometry::clip_convex(&polygon, seg.plane(), EPSILON));
+			let polygon = segs.iter().fold(cell, |polygon, seg| {
+				geometry::clip_convex(&polygon, seg.segment.line(), EPSILON)
+			});
 			self.leaves.push(Leaf { polygon, segs });
 			return;
 		};
@@ -148,9 +139,9 @@ impl BspBuilder<'_> {
 /// Returns whether every seg lies on or in front of every other seg's line.
 fn is_convex(segs: &[Seg]) -> bool {
 	segs.iter().all(|a| {
-		let plane = a.plane();
+		let plane = a.segment.line();
 		let behind = |p| plane.side_of(p, EPSILON) == geometry::LineSide::Back;
-		segs.iter().all(|b| !behind(b.start) && !behind(b.end))
+		segs.iter().all(|b| !behind(b.segment.start) && !behind(b.segment.end))
 	})
 }
 
@@ -166,14 +157,15 @@ enum Placement {
 /// line count as on it.
 fn place(seg: &Seg, plane: geometry::DLine) -> Placement {
 	use geometry::LineSide::{Back, Front, On};
-	match (plane.side_of(seg.start, EPSILON), plane.side_of(seg.end, EPSILON)) {
+	let geometry::DSegment { start, end } = seg.segment;
+	match (plane.side_of(start, EPSILON), plane.side_of(end, EPSILON)) {
 		// On the partition: its sector is in front if it faces the same way
-		(On, On) if (seg.end - seg.start).dot(plane.dir()) > 0.0 => Placement::Front,
+		(On, On) if (end - start).dot(plane.dir()) > 0.0 => Placement::Front,
 		(On, On) => Placement::Back,
 		(Front | On, Front | On) => Placement::Front,
 		(Back | On, Back | On) => Placement::Back,
 		_ => {
-			let (d1, d2) = (plane.distance(seg.start), plane.distance(seg.end));
+			let (d1, d2) = (plane.distance(start), plane.distance(end));
 			Placement::Split(d1 / (d1 - d2))
 		}
 	}
@@ -189,10 +181,10 @@ fn split_segs(segs: Vec<Seg>, plane: geometry::DLine) -> (Vec<Seg>, Vec<Seg>) {
 			Placement::Front => front.push(seg),
 			Placement::Back => back.push(seg),
 			Placement::Split(t) => {
-				let mid = seg.start.lerp(seg.end, t);
-				let first = Seg { end: mid, ..seg.clone() };
-				let second = Seg { start: mid, ..seg };
-				if plane.distance(first.start) > 0.0 {
+				let (first, second) = seg.segment.split_at(t);
+				let first = Seg { segment: first, ..seg.clone() };
+				let second = Seg { segment: second, ..seg };
+				if plane.distance(first.segment.start) > 0.0 {
 					front.push(first);
 					back.push(second);
 				} else {
@@ -211,17 +203,17 @@ mod tests {
 
 	#[test]
 	fn split_seg_goes_to_both_sides() {
-		let seg = Seg {
-			start: DVec2::new(0.0, 32.0),
-			end: DVec2::new(64.0, 32.0),
-			line: LineId::new(0),
-			sector: SectorId::new(0),
-		};
+		let segment =
+			geometry::DSegment { start: DVec2::new(0.0, 32.0), end: DVec2::new(64.0, 32.0) };
+		let seg = Seg { segment, line: LineId::new(0), sector: SectorId::new(0) };
 		let plane = geometry::DLine::through(DVec2::new(16.0, 0.0), DVec2::new(16.0, 64.0));
 		let (front, back) = split_segs(vec![seg], plane);
 
-		let ends = |seg: &Seg| (seg.start, seg.end);
-		assert_eq!(ends(&front[0]), (DVec2::new(16.0, 32.0), DVec2::new(64.0, 32.0)));
-		assert_eq!(ends(&back[0]), (DVec2::new(0.0, 32.0), DVec2::new(16.0, 32.0)));
+		let segment = |start: (f64, f64), end: (f64, f64)| geometry::DSegment {
+			start: DVec2::from(start),
+			end: DVec2::from(end),
+		};
+		assert_eq!(front[0].segment, segment((16.0, 32.0), (64.0, 32.0)));
+		assert_eq!(back[0].segment, segment((0.0, 32.0), (16.0, 32.0)));
 	}
 }
