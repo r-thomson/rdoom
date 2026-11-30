@@ -6,7 +6,7 @@ This project uses rustfmt (`cargo fmt`) and Clippy (`cargo clippy`). Checked-in 
 
 ## Documentation Style
 
-Ideally, code is self-documenting. Documentation comments should be added whenever the item's contract can't be derived from just its signature.
+Ideally, code should be made self-documenting. Documentation comments should be added whenever the item's contract can't be derived from just its signature.
 
 * Use `///` for item-level docs, and `//!` for file-level docs.
 * Begin with a short summary of the item, written in third-person present tense: "Returns the length…", not "Return the length…".
