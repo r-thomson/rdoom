@@ -6,6 +6,7 @@ use super::partition::{Leaf, Seg};
 use crate::level::{SectorId, Vertex, VertexId};
 use glam::DVec2;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use utils::geometry;
 use utils::itertools::IteratorExt;
 
 /// Returns each leaf's sector.
@@ -74,9 +75,9 @@ pub(super) fn assign_owners(
 /// Returns whether the edge `a` → `b` lies along `seg`, within `EPSILON`.
 fn covers(seg: &Seg, a: DVec2, b: DVec2) -> bool {
 	let plane = seg.plane();
-	let along = ((a + b) / 2.0 - seg.start).dot(plane.dir);
-	plane.distance(a).abs() <= EPSILON
-		&& plane.distance(b).abs() <= EPSILON
+	let along = ((a + b) / 2.0 - seg.start).dot(plane.dir());
+	plane.side_of(a, EPSILON) == geometry::LineSide::On
+		&& plane.side_of(b, EPSILON) == geometry::LineSide::On
 		&& along >= -EPSILON
 		&& along <= seg.length() + EPSILON
 }
