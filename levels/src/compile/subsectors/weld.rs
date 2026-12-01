@@ -134,7 +134,7 @@ impl<'a> VerticesByX<'a> {
 		let mut found: Vec<(f64, VertexId)> = (self.sorted[start..].iter())
 			.take_while(|&&(x, _)| x <= max_x)
 			.map(|&(_, id)| (self.vertices[id].pos.as_dvec2(), id))
-			.filter(|&(p, _)| edge.contains(p, EPSILON))
+			.filter(|&(p, _)| edge.open_contains(p, EPSILON))
 			.map(|(p, id)| (edge.along(p), id))
 			.collect();
 		found.sort_by(|a, b| a.0.total_cmp(&b.0));

@@ -118,10 +118,10 @@ impl DSegment {
 		(p - self.start).dot(span) / span.length()
 	}
 
-	/// Returns whether `p` lies on the segment, strictly between its ends.
+	/// Returns whether `p` lies on the open segment, strictly between its ends.
 	///
-	/// Points within `eps` of the segment count as on it.
-	pub fn contains(self, p: DVec2, eps: f64) -> bool {
+	/// Points within `eps` of the segment, and not its ends, count as on it.
+	pub fn open_contains(self, p: DVec2, eps: f64) -> bool {
 		let span = self.end - self.start;
 		let length = span.length();
 		let offset = p - self.start;
@@ -267,20 +267,20 @@ mod tests {
 	}
 
 	#[test]
-	fn contains_only_points_between_the_ends() {
+	fn open_contains_only_points_between_the_ends() {
 		let segment = DSegment { start: DVec2::ZERO, end: DVec2::new(1.0, 0.0) };
-		assert!(segment.contains(DVec2::new(0.5, 0.0), EPS));
-		assert!(segment.contains(DVec2::new(0.5, EPS / 2.0), EPS));
-		assert!(!segment.contains(DVec2::new(0.5, EPS * 2.0), EPS));
-		assert!(!segment.contains(DVec2::new(EPS / 2.0, 0.0), EPS));
-		assert!(!segment.contains(DVec2::new(1.0, 0.0), EPS));
-		assert!(!segment.contains(DVec2::new(1.5, 0.0), EPS));
+		assert!(segment.open_contains(DVec2::new(0.5, 0.0), EPS));
+		assert!(segment.open_contains(DVec2::new(0.5, EPS / 2.0), EPS));
+		assert!(!segment.open_contains(DVec2::new(0.5, EPS * 2.0), EPS));
+		assert!(!segment.open_contains(DVec2::new(EPS / 2.0, 0.0), EPS));
+		assert!(!segment.open_contains(DVec2::new(1.0, 0.0), EPS));
+		assert!(!segment.open_contains(DVec2::new(1.5, 0.0), EPS));
 	}
 
 	#[test]
-	fn zero_length_segment_contains_nothing() {
+	fn zero_length_open_segment_contains_nothing() {
 		let segment = DSegment { start: DVec2::ONE, end: DVec2::ONE };
-		assert!(!segment.contains(DVec2::ONE, EPS));
+		assert!(!segment.open_contains(DVec2::ONE, EPS));
 	}
 
 	#[test]
