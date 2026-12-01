@@ -21,11 +21,7 @@ let wad = Wad::new(&mut file).unwrap();
 wad.header.iwad_or_pwad; // WadType::IWAD
 
 // Read a lump to a buffer
-let dir_entry = wad
-	.directory
-	.iter()
-	.find(|entry| entry.lump_name == "TEXTURE2")
-	.unwrap();
+let dir_entry = wad.find_lump(wad_string!("TEXTURE2")).unwrap();
 let mut buf = vec![0u8; dir_entry.size_bytes as usize];
 dir_entry.read_lump(&mut file, &mut buf).unwrap();
 
