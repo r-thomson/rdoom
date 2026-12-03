@@ -1,38 +1,31 @@
 #![forbid(unsafe_code)]
 
+mod app;
 mod args;
+mod free_camera;
+mod gpu;
+mod input;
 
 use anyhow::Context;
+use app::App;
 use args::Args;
 use levels::CompiledLevel;
 use std::fs::File;
 use std::path::Path;
 use wad::{Wad, WadString};
-use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
-use winit::event::WindowEvent;
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::window::{Window, WindowId};
+use winit::event_loop::{ControlFlow, EventLoop};
 
 fn main() -> anyhow::Result<()> {
 	let args = Args::from_env().map_err(anyhow::Error::msg)?;
 
 	let compiled = load_level(&args.iwad, &args.map)?;
-	let level = &compiled.level;
-	eprintln!(
-		"Loaded {}: {} sectors, {} lines, {} things",
-		args.map,
-		level.sectors().len(),
-		level.lines().len(),
-		level.things().len(),
-	);
 
 	let event_loop = EventLoop::new().context("failed to create event loop")?;
 	event_loop.set_control_flow(ControlFlow::Poll);
 
-	let mut app = App::default();
+	let mut app = App::new(compiled.level, compiled.state);
 	event_loop.run_app(&mut app).context("event loop error")?;
-	Ok(())
+	app.finish()
 }
 
 fn load_level(iwad: &Path, map: &str) -> anyhow::Result<CompiledLevel> {
@@ -55,33 +48,4 @@ fn load_level(iwad: &Path, map: &str) -> anyhow::Result<CompiledLevel> {
 		eprintln!("Warning: {map}: {warning}");
 	}
 	Ok(compiled)
-}
-
-#[derive(Default)]
-struct App {
-	window: Option<Window>,
-}
-
-impl ApplicationHandler for App {
-	fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-		if self.window.is_some() {
-			return;
-		}
-
-		let window_attributes = Window::default_attributes()
-			.with_title("rdoom")
-			.with_min_inner_size(LogicalSize::new(320, 240));
-		self.window =
-			Some(event_loop.create_window(window_attributes).expect("Failed to create window"));
-	}
-
-	fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
-		#[allow(clippy::single_match)]
-		match event {
-			WindowEvent::CloseRequested => {
-				event_loop.exit();
-			}
-			_ => (),
-		}
-	}
 }

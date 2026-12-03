@@ -5,7 +5,12 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1.0.105"
+glam = "0.34.2"
 levels = { path = "../levels" }
 lexopt = "0.3.2"
+pollster = "1.0.3"
+renderer = { path = "../renderer" }
+utils = { path = "../utils" }
 wad = { path = "../wad" }
+wgpu = "30.0.1"
 winit = "0.30.13"
