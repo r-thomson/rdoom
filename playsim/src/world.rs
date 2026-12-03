@@ -1,10 +1,23 @@
 use crate::light::{Light, LightId};
 use crate::mobj::{Mobj, MobjId};
 use crate::mover::{Mover, MoverId};
+use crate::player::{MAX_PLAYERS, Player};
 use crate::thinker::Thinker;
+use levels::{Level, LevelState};
+use std::sync::Arc;
 use utils::arena::Arena;
 
+// TODO: placeholders until there are mobj definition tables
+const PLAYER_RADIUS: f32 = 16.0;
+const PLAYER_HEIGHT: f32 = 56.0;
+
 pub struct World {
+	pub(crate) level: Arc<Level>,
+	pub(crate) state: LevelState,
+
+	/// One per player slot; `None` for slots not in the game.
+	pub(crate) players: [Option<Player>; MAX_PLAYERS],
+
 	/// Every world thinker in creation order.
 	thinkers: Vec<Thinker>,
 
@@ -14,8 +27,12 @@ pub struct World {
 }
 
 impl World {
-	pub fn new() -> Self {
+	/// Starts `level` from `state`, with no players in the game.
+	pub fn new(level: Arc<Level>, state: LevelState) -> Self {
 		World {
+			level,
+			state,
+			players: [const { None }; MAX_PLAYERS],
 			thinkers: Vec::new(),
 			mobjs: Arena::new(),
 			movers: Arena::new(),
@@ -23,7 +40,34 @@ impl World {
 		}
 	}
 
-	#[allow(dead_code)]
+	/// Adds a player to the game in `slot` and spawns them at the player's start.
+	///
+	/// Panics if `slot` is already in-game.
+	pub fn add_player(&mut self, slot: usize) {
+		assert!(self.players[slot].is_none(), "player {slot} is already in the game");
+
+		let mobj = self.spawn_player_body(slot);
+		self.players[slot] = Some(Player { mobj });
+	}
+
+	fn spawn_player_body(&mut self, slot: usize) -> Option<MobjId> {
+		// TODO: does not currently support voodoo dolls like vanilla
+		let start_num = slot as u16 + 1; // TODO: use a mobj ID enum
+		let start = self.level.things().iter().rev().find(|thing| thing.doomed_num == start_num)?;
+
+		let (pos, angle) = (start.pos, start.angle);
+		let floor =
+			self.level.sector_at(pos).map_or(0.0, |sector| self.state.sectors[sector].floor_height);
+
+		Some(self.add_mobj(Mobj {
+			pos: pos.extend(floor),
+			angle,
+			radius: PLAYER_RADIUS,
+			height: PLAYER_HEIGHT,
+			..Mobj::default()
+		}))
+	}
+
 	pub(crate) fn add_mobj(&mut self, mobj: Mobj) -> MobjId {
 		let id = self.mobjs.insert(mobj);
 		self.thinkers.push(Thinker::Mobj(id));
@@ -66,19 +110,94 @@ impl World {
 	}
 }
 
-impl Default for World {
-	fn default() -> Self {
-		World::new()
-	}
-}
-
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use glam::Vec3;
+	use utils::angle::Angle;
+	use wad::lumps::{linedefs, sectors, sidedefs, things, vertexes};
+	use wad::{MapData, wad_string};
+
+	fn thing(doomed_num: u16, x: i16, y: i16, angle: i16) -> things::Thing {
+		things::Thing { x_pos: x, y_pos: y, angle, doomed_num, flags: 0 }
+	}
+
+	/// A world with one 256 × 256 room, containing only the given `things`.
+	fn world(things: Vec<things::Thing>) -> World {
+		let map = MapData {
+			things,
+			linedefs: (0..4)
+				.map(|i| linedefs::Linedef {
+					vertex_1: i,
+					vertex_2: (i + 1) % 4,
+					flags: 0,
+					special: 0,
+					tag: 0,
+					front_sidedef: i,
+					back_sidedef: linedefs::NO_SIDEDEF,
+				})
+				.collect(),
+			sidedefs: (0..4)
+				.map(|_| sidedefs::Sidedef {
+					x_offset: 0,
+					y_offset: 0,
+					upper_tex: wad_string!("-"),
+					mid_tex: wad_string!("STARTAN3"),
+					lower_tex: wad_string!("-"),
+					sector: 0,
+				})
+				.collect(),
+			vertexes: [(0, 0), (0, 256), (256, 256), (256, 0)]
+				.map(|(x, y)| vertexes::Vertex { x, y })
+				.into(),
+			sectors: vec![sectors::Sector {
+				floor_height: 16,
+				ceiling_height: 128,
+				floor_flat: wad_string!("FLOOR4_8"),
+				ceiling_flat: wad_string!("CEIL3_5"),
+				light_level: 160,
+				special: 0,
+				tag: 0,
+			}],
+		};
+		let compiled = levels::compile(&map).unwrap();
+		World::new(Arc::new(compiled.level), compiled.state)
+	}
+
+	#[test]
+	fn added_player_gets_mobj_at_its_start() {
+		let mut world = world(vec![thing(1, 64, 96, 90), thing(2, 128, 64, 0)]);
+		world.add_player(0);
+
+		let id = world.players[0].as_ref().unwrap().mobj.unwrap();
+		let body = world.mobjs.get(id).unwrap();
+
+		assert_eq!(body.pos, Vec3::new(64.0, 96.0, 16.0));
+		assert_eq!(body.angle, Angle::from_degrees(90.0));
+		assert_eq!(world.players[1], None);
+		assert_eq!(world.thinkers.len(), 1);
+	}
+
+	#[test]
+	fn player_without_a_start_gets_no_mobj() {
+		let mut world = world(vec![thing(2, 64, 64, 0)]);
+		world.add_player(0);
+
+		assert_eq!(world.players[0], Some(Player { mobj: None }));
+		assert_eq!(world.thinkers.len(), 0);
+	}
+
+	#[test]
+	#[should_panic = "already in the game"]
+	fn adding_a_player_twice_panics() {
+		let mut world = world(vec![thing(1, 64, 64, 0)]);
+		world.add_player(0);
+		world.add_player(0);
+	}
 
 	#[test]
 	fn add_returns_id_of_value() {
-		let mut world = World::new();
+		let mut world = world(Vec::new());
 		let mobj = world.add_mobj(Mobj::default());
 		let mover = world.add_mover(Mover {});
 		let light = world.add_light(Light {});
@@ -90,7 +209,7 @@ mod tests {
 
 	#[test]
 	fn thinkers_are_in_creation_order() {
-		let mut world = World::new();
+		let mut world = world(Vec::new());
 		let a = world.add_mobj(Mobj::default());
 		let b = world.add_mover(Mover {});
 		let c = world.add_light(Light {});
@@ -102,7 +221,7 @@ mod tests {
 
 	#[test]
 	fn compaction_removes_dead_thinkers_in_order() {
-		let mut world = World::new();
+		let mut world = world(Vec::new());
 		let a = world.add_mobj(Mobj::default());
 		let b = world.add_mobj(Mobj::default());
 		let c = world.add_mover(Mover {});

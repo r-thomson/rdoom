@@ -1272,7 +1272,9 @@ name = "playsim"
 version = "0.0.0"
 dependencies = [
  "glam",
+ "levels",
  "utils",
+ "wad",
 ]
 
 [[package]]

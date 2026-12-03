@@ -6,6 +6,7 @@ use glam::Vec2;
 use levels::{Level, LevelState};
 use playsim::World;
 use renderer::Camera;
+use std::sync::Arc;
 use std::time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
@@ -19,7 +20,8 @@ const MAX_FRAME_TIME: f32 = 0.1;
 
 /// Shows one level and flies a camera through it.
 pub struct App {
-	level: Level,
+	level: Arc<Level>,
+	/// The level's starting state, for the renderer.
 	state: LevelState,
 	world: World,
 	tic_clock: TicClock,
@@ -33,12 +35,14 @@ pub struct App {
 }
 
 impl App {
-	pub fn new(level: Level, state: LevelState) -> Self {
+	pub fn new(level: Arc<Level>, state: LevelState) -> Self {
 		let camera = free_camera::at_player_start(&level, &state);
+		let mut world = World::new(Arc::clone(&level), state.clone());
+		world.add_player(0);
 		App {
 			level,
 			state,
-			world: World::new(),
+			world,
 			tic_clock: TicClock::default(),
 			camera,
 			input: Input::default(),

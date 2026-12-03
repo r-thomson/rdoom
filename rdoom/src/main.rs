@@ -13,6 +13,7 @@ use args::Args;
 use levels::CompiledLevel;
 use std::fs::File;
 use std::path::Path;
+use std::sync::Arc;
 use wad::{Wad, WadString};
 use winit::event_loop::{ControlFlow, EventLoop};
 
@@ -24,7 +25,7 @@ fn main() -> anyhow::Result<()> {
 	let event_loop = EventLoop::new().context("failed to create event loop")?;
 	event_loop.set_control_flow(ControlFlow::Poll);
 
-	let mut app = App::new(compiled.level, compiled.state);
+	let mut app = App::new(Arc::new(compiled.level), compiled.state);
 	event_loop.run_app(&mut app).context("event loop error")?;
 	app.finish()
 }
