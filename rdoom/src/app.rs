@@ -4,7 +4,7 @@ use crate::input::Input;
 use crate::tic_clock::TicClock;
 use glam::Vec2;
 use levels::{Level, LevelState};
-use playsim::World;
+use playsim::{TicCmd, World};
 use renderer::Camera;
 use std::sync::Arc;
 use std::time::Instant;
@@ -58,11 +58,12 @@ impl App {
 	}
 
 	fn update_and_render(&mut self) {
+		let cmd = TicCmd {};
 		let now = Instant::now();
 		let seconds = self.last_frame.map_or(0.0, |last| (now - last).as_secs_f32());
 		self.last_frame = Some(now);
 		for _ in 0..self.tic_clock.advance(now) {
-			self.world.tic();
+			self.world.tic(&cmd);
 		}
 
 		let move_input = self.move_input();

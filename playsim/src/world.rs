@@ -3,6 +3,7 @@ use crate::mobj::{Mobj, MobjId};
 use crate::mover::{Mover, MoverId};
 use crate::player::{MAX_PLAYERS, Player};
 use crate::thinker::Thinker;
+use crate::{TicCmd, TicOutput, ViewPosition};
 use levels::{Level, LevelState};
 use std::sync::Arc;
 use utils::arena::Arena;
@@ -90,7 +91,7 @@ impl World {
 
 	/// Runs every thinker once, in creation order. This effectively advances the
 	/// game state by one tic.
-	pub fn tic(&mut self) {
+	pub fn tic(&mut self, _cmd: &TicCmd) -> TicOutput {
 		// If a thinker is added mid-tic, it runs in that same tic
 		let mut i = 0;
 		while i < self.thinkers.len() {
@@ -99,6 +100,8 @@ impl World {
 		}
 
 		self.compact_thinkers();
+
+		TicOutput { view: self.view_position() }
 	}
 
 	fn compact_thinkers(&mut self) {
@@ -108,11 +111,17 @@ impl World {
 			Thinker::Light(id) => self.lights.contains(id),
 		});
 	}
+
+	fn view_position(&self) -> Option<ViewPosition> {
+		let player = self.players[0].as_ref()?;
+		Some(ViewPosition::for_mobj(self.mobjs.get(player.mobj?)?))
+	}
 }
 
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::player::VIEW_HEIGHT;
 	use glam::Vec3;
 	use utils::angle::Angle;
 	use wad::lumps::{linedefs, sectors, sidedefs, things, vertexes};
@@ -232,8 +241,19 @@ mod tests {
 		world.mobjs.remove(b);
 		world.movers.remove(c);
 		world.lights.remove(e);
-		world.tic();
+		world.tic(&TicCmd {});
 
 		assert_eq!(world.thinkers, [Thinker::Mobj(a), Thinker::Light(d), Thinker::Mobj(f)]);
+	}
+
+	#[test]
+	fn player_view_is_at_body() {
+		let mut world = world(vec![thing(1, 64, 96, 90)]);
+		world.add_player(0);
+		let view = world.tic(&TicCmd {}).view.unwrap();
+
+		assert_eq!(view.pos, Vec3::new(64.0, 96.0, 16.0 + VIEW_HEIGHT));
+		assert_eq!(view.angle, Angle::from_degrees(90.0));
+		assert_eq!(view.pitch, Angle::ZERO);
 	}
 }
