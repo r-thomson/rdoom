@@ -1,8 +1,10 @@
 use crate::free_camera::{self, MoveInput};
 use crate::gpu::Graphics;
 use crate::input::Input;
+use crate::tic_clock::TicClock;
 use glam::Vec2;
 use levels::{Level, LevelState};
+use playsim::World;
 use renderer::Camera;
 use std::time::Instant;
 use winit::application::ApplicationHandler;
@@ -19,6 +21,8 @@ const MAX_FRAME_TIME: f32 = 0.1;
 pub struct App {
 	level: Level,
 	state: LevelState,
+	world: World,
+	tic_clock: TicClock,
 	camera: Camera,
 	input: Input,
 	last_frame: Option<Instant>,
@@ -34,6 +38,8 @@ impl App {
 		App {
 			level,
 			state,
+			world: World::new(),
+			tic_clock: TicClock::default(),
 			camera,
 			input: Input::default(),
 			last_frame: None,
@@ -51,6 +57,10 @@ impl App {
 		let now = Instant::now();
 		let seconds = self.last_frame.map_or(0.0, |last| (now - last).as_secs_f32());
 		self.last_frame = Some(now);
+		for _ in 0..self.tic_clock.advance(now) {
+			self.world.tic();
+		}
+
 		let move_input = self.move_input();
 		free_camera::turn(&mut self.camera, self.input.take_look());
 		free_camera::fly(&mut self.camera, move_input, seconds.min(MAX_FRAME_TIME));

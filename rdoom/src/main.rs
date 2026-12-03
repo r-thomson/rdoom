@@ -5,6 +5,7 @@ mod args;
 mod free_camera;
 mod gpu;
 mod input;
+mod tic_clock;
 
 use anyhow::Context;
 use app::App;
