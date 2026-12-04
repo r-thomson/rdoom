@@ -19,14 +19,14 @@ pub struct TicClock {
 impl TicClock {
 	/// Moves the clock forward to `now` and returns how many tics to run.
 	///
-	/// The first call starts the clock and returns 0. Tics past
-	/// `MAX_TICS_PER_ADVANCE` are dropped, not carried over.
+	/// The first call starts the clock and always returns 1.
 	pub fn advance(&mut self, now: Instant) -> u32 {
-		if let Some(last) = self.last {
-			debug_assert!(now >= last, "time went backwards by {:?}", last - now);
-			self.since_last_tic += now.saturating_duration_since(last);
-		}
-		self.last = Some(now);
+		let Some(last) = self.last.replace(now) else {
+			return 1;
+		};
+
+		debug_assert!(now >= last, "time went backwards by {:?}", last - now);
+		self.since_last_tic += now.saturating_duration_since(last);
 
 		let since_last_tic_ns = self.since_last_tic.as_nanos();
 		let tic_ns = TIC.as_nanos();
@@ -40,9 +40,9 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn first_advance_runs_nothing() {
+	fn first_advance_runs_one_tic() {
 		let mut clock = TicClock::default();
-		assert_eq!(clock.advance(Instant::now()), 0);
+		assert_eq!(clock.advance(Instant::now()), 1);
 	}
 
 	#[test]

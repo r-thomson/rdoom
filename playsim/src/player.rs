@@ -5,10 +5,9 @@ use glam::Vec2;
 use utils::angle::Angle;
 
 pub const MAX_PLAYERS: usize = 4;
+pub const MAX_VIEW_PITCH: f32 = 89f32.to_radians();
 
 pub(crate) const VIEW_HEIGHT: f32 = 41.0;
-
-const MAX_PITCH: f32 = 89f32.to_radians();
 
 /// Maximum walking acceleration in map units/tic/tic, as (strafe, forward).
 const WALK_THRUST: Vec2 = Vec2::new(24.0 / 32.0, 25.0 / 32.0);
@@ -29,8 +28,9 @@ impl Player {
 		let Some(body) = player.mobj.and_then(|id| world.mobjs.get_mut(id)) else { return };
 
 		body.angle += Angle::from_radians(cmd.turn);
-		body.pitch =
-			Angle::from_radians((body.pitch.radians() + cmd.pitch).clamp(-MAX_PITCH, MAX_PITCH));
+		body.pitch = Angle::from_radians(
+			(body.pitch.radians() + cmd.pitch).clamp(-MAX_VIEW_PITCH, MAX_VIEW_PITCH),
+		);
 
 		// TODO: check if the player is on the ground
 		let thrust = cmd.movement * (if cmd.run { RUN_THRUST } else { WALK_THRUST });

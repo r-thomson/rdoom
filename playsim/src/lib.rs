@@ -8,7 +8,7 @@ mod thinker;
 mod tic;
 mod world;
 
-pub use player::MAX_PLAYERS;
+pub use player::{MAX_PLAYERS, MAX_VIEW_PITCH};
 pub use tic::{TicCmd, TicOutput, ViewPosition};
 pub use world::World;
 

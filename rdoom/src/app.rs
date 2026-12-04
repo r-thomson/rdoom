@@ -1,37 +1,28 @@
-use crate::free_camera::{self, MoveInput};
 use crate::gpu::Graphics;
 use crate::input::{Input, RADIANS_PER_COUNT};
 use crate::tic_clock::TicClock;
 use glam::Vec2;
 use levels::{Level, LevelState};
-use playsim::{TicCmd, World};
+use playsim::{MAX_VIEW_PITCH, TicCmd, ViewPosition, World};
 use renderer::Camera;
 use std::sync::Arc;
 use std::time::Instant;
+use utils::angle::Angle;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::WindowId;
 
-/// The longest step the camera takes in one frame, in seconds, so a stall
-/// doesn't fling it across the map.
-const MAX_FRAME_TIME: f32 = 0.1;
-
-/// Shows one level and flies a camera through it.
 pub struct App {
 	level: Arc<Level>,
 	/// The level's starting state, for the renderer.
 	state: LevelState,
 	world: World,
 	tic_clock: TicClock,
-	camera: Camera,
+	/// Where player 1 saw from as of the latest tic.
+	view: Option<ViewPosition>,
 	input: Input,
-	/// Mouse movement not yet sent in a tic command, in counts.
-	// TODO: Input can own this once the free camera no longer needs the
-	// per-frame movement
-	pending_look: Vec2,
-	last_frame: Option<Instant>,
 	/// Created once the event loop starts.
 	graphics: Option<Graphics>,
 	/// What stopped the event loop, if anything went wrong.
@@ -40,7 +31,6 @@ pub struct App {
 
 impl App {
 	pub fn new(level: Arc<Level>, state: LevelState) -> Self {
-		let camera = free_camera::at_player_start(&level, &state);
 		let mut world = World::new(Arc::clone(&level), state.clone());
 		world.add_player(0);
 		App {
@@ -48,10 +38,10 @@ impl App {
 			state,
 			world,
 			tic_clock: TicClock::default(),
-			camera,
+			// The clock runs the first tic on the first frame, so it's set
+			// before anything is rendered
+			view: None,
 			input: Input::default(),
-			pending_look: Vec2::ZERO,
-			last_frame: None,
 			graphics: None,
 			error: None,
 		}
@@ -63,30 +53,21 @@ impl App {
 	}
 
 	fn update_and_render(&mut self) {
-		let now = Instant::now();
-		let seconds = self.last_frame.map_or(0.0, |last| (now - last).as_secs_f32());
-		self.last_frame = Some(now);
-
-		let look = self.input.take_look();
-		self.pending_look += look;
-		for _ in 0..self.tic_clock.advance(now) {
+		for _ in 0..self.tic_clock.advance(Instant::now()) {
 			let cmd = self.build_tic_cmd();
-			self.world.tic(&cmd);
+			self.view = self.world.tic(&cmd).view;
 		}
 
-		let move_input = self.move_input();
-		free_camera::turn(&mut self.camera, look);
-		free_camera::fly(&mut self.camera, move_input, seconds.min(MAX_FRAME_TIME));
-
+		let camera = self.camera();
 		if let Some(graphics) = &mut self.graphics {
-			graphics.render(&self.camera);
+			graphics.render(&camera);
 		}
 	}
 
 	/// Builds the next tic's command from the keys held now and the mouse
 	/// movement since the last command, which it clears.
 	fn build_tic_cmd(&mut self) -> TicCmd {
-		let look = std::mem::take(&mut self.pending_look) * RADIANS_PER_COUNT;
+		let look = look_radians(self.input.take_look());
 		let input = &self.input;
 		TicCmd {
 			movement: Vec2::new(
@@ -94,9 +75,23 @@ impl App {
 				input.axis(KeyCode::KeyW, KeyCode::KeyS),
 			),
 			run: input.is_held(KeyCode::ShiftLeft) || input.is_held(KeyCode::ShiftRight),
-			// Mouse right and down are positive; turning left and looking up are
-			turn: -look.x,
-			pitch: -look.y,
+			turn: look.x,
+			pitch: look.y,
+		}
+	}
+
+	/// Returns the camera for this frame: the latest tic's view, turned by the
+	/// mouse movement that hasn't reached a tic yet, so looking around responds
+	/// at the frame rate rather than the tic rate.
+	fn camera(&self) -> Camera {
+		// TODO: a map without a player 1 start should be a load error, not a panic
+		let view = self.view.expect("map has no player 1 start");
+		let look = look_radians(self.input.pending_look());
+		let pitch = (view.pitch.radians() + look.y).clamp(-MAX_VIEW_PITCH, MAX_VIEW_PITCH);
+		Camera {
+			pos: view.pos,
+			yaw: view.angle + Angle::from_radians(look.x),
+			pitch: Angle::from_radians(pitch),
 		}
 	}
 
@@ -106,21 +101,16 @@ impl App {
 		if !focused {
 			self.input.focus_lost();
 		}
-		self.pending_look = Vec2::ZERO;
 		let captured =
 			(self.graphics.as_ref()).is_some_and(|graphics| graphics.capture_mouse(focused));
 		self.input.set_mouse_captured(captured);
 	}
+}
 
-	fn move_input(&self) -> MoveInput {
-		let input = &self.input;
-		MoveInput {
-			forward: input.axis(KeyCode::KeyW, KeyCode::KeyS),
-			right: input.axis(KeyCode::KeyD, KeyCode::KeyA),
-			up: input.axis(KeyCode::Space, KeyCode::KeyC),
-			fast: input.is_held(KeyCode::ShiftLeft) || input.is_held(KeyCode::ShiftRight),
-		}
-	}
+/// Converts mouse movement, in counts, to (turn, pitch) in radians. Mouse right
+/// and down are positive; turning left and looking up are.
+fn look_radians(counts: Vec2) -> Vec2 {
+	-counts * RADIANS_PER_COUNT
 }
 
 impl ApplicationHandler for App {

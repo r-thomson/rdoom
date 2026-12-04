@@ -2,7 +2,6 @@
 
 mod app;
 mod args;
-mod free_camera;
 mod gpu;
 mod input;
 mod tic_clock;

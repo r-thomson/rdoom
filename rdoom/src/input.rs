@@ -43,6 +43,11 @@ impl Input {
 		}
 	}
 
+	/// Returns the mouse movement since the last `take_look`, without clearing it.
+	pub fn pending_look(&self) -> Vec2 {
+		self.pending_look
+	}
+
 	/// Returns the mouse movement since the last call, and clears it.
 	pub fn take_look(&mut self) -> Vec2 {
 		std::mem::take(&mut self.pending_look)
