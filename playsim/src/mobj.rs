@@ -29,5 +29,8 @@ impl Think for Mobj {
 		// TODO: placeholder for full think()
 		mobj.pos += mobj.vel;
 		mobj.vel *= FRICTION;
+		if let Some(sector_id) = world.level.sector_at(mobj.pos.truncate()) {
+			mobj.pos.z = world.state.sectors[sector_id].floor_height;
+		}
 	}
 }
