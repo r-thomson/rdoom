@@ -14,6 +14,9 @@ pub(crate) const FRICTION: f32 = 0xE800 as f32 / 65536.0;
 #[derive(Debug, Clone, Default)]
 #[allow(dead_code)]
 pub struct Mobj {
+	/// The slot of the player whose body this is, if any.
+	pub(crate) player: Option<usize>,
+
 	pub(crate) pos: Vec3,
 	pub(crate) vel: Vec3,
 	pub(crate) angle: Angle,

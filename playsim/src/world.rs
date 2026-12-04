@@ -61,6 +61,7 @@ impl World {
 			self.level.sector_at(pos).map_or(0.0, |sector| self.state.sectors[sector].floor_height);
 
 		Some(self.add_mobj(Mobj {
+			player: Some(slot),
 			pos: pos.extend(floor),
 			angle,
 			radius: PLAYER_RADIUS,
