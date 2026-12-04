@@ -1,3 +1,4 @@
+use crate::input::RADIANS_PER_COUNT;
 use glam::{Vec2, Vec3};
 use levels::{Level, LevelState};
 use renderer::Camera;
@@ -7,9 +8,6 @@ const PLAYER_1_START: u16 = 1;
 
 const EYE_HEIGHT: f32 = 41.0;
 const MAX_PITCH: f32 = (89.0f32).to_radians();
-
-/// How far one count of mouse movement turns the view.
-const RADIANS_PER_COUNT: f32 = 0.002;
 
 /// Flying speeds, in map units per second.
 const SPEED: f32 = 320.0;

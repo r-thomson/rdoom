@@ -1,11 +1,21 @@
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use utils::angle::Angle;
 
 use crate::mobj::Mobj;
 use crate::player::VIEW_HEIGHT;
 
 /// The player's resolved intent for one tic.
-pub struct TicCmd {}
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TicCmd {
+	/// Movement direction relative to the player's body. Each component is [-1, 1].
+	pub movement: Vec2,
+	/// Moves at running speed instead of walking speed.
+	pub run: bool,
+	/// How far to yaw this tic, in radians; counterclockwise is positive.
+	pub turn: f32,
+	/// How far to pitch this tic, in radians; up is positive.
+	pub pitch: f32,
+}
 
 /// The result of a single game tic.
 pub struct TicOutput {

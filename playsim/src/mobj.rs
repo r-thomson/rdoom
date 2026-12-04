@@ -6,6 +6,9 @@ use utils::arena;
 
 pub type MobjId = arena::Key<Mobj>;
 
+/// The fraction of a moving mobj's velocity that is retained each tic.
+pub(crate) const FRICTION: f32 = 0xE800 as f32 / 65536.0;
+
 /// A map object: monsters, projectiles, decorations, etc. Called "things" then
 /// they are placed in the map.
 #[derive(Debug, Clone, Default)]
@@ -25,5 +28,6 @@ impl Think for Mobj {
 
 		// TODO: placeholder for full think()
 		mobj.pos += mobj.vel;
+		mobj.vel *= FRICTION;
 	}
 }

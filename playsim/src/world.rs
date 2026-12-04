@@ -91,7 +91,10 @@ impl World {
 
 	/// Runs every thinker once, in creation order. This effectively advances the
 	/// game state by one tic.
-	pub fn tic(&mut self, _cmd: &TicCmd) -> TicOutput {
+	pub fn tic(&mut self, cmd: &TicCmd) -> TicOutput {
+		// TODO: assumes a single player
+		Player::think(self, 0, cmd);
+
 		// If a thinker is added mid-tic, it runs in that same tic
 		let mut i = 0;
 		while i < self.thinkers.len() {
@@ -122,19 +125,15 @@ impl World {
 mod tests {
 	use super::*;
 	use crate::player::VIEW_HEIGHT;
-	use glam::Vec3;
+	use glam::{Vec2, Vec3};
 	use utils::angle::Angle;
 	use wad::lumps::{linedefs, sectors, sidedefs, things, vertexes};
 	use wad::{MapData, wad_string};
 
-	fn thing(doomed_num: u16, x: i16, y: i16, angle: i16) -> things::Thing {
-		things::Thing { x_pos: x, y_pos: y, angle, doomed_num, flags: 0 }
-	}
-
-	/// A world with one 256 × 256 room, containing only the given `things`.
-	fn world(things: Vec<things::Thing>) -> World {
+	/// A world with one 256 × 256 room, containing only a player 1 start.
+	fn world() -> World {
 		let map = MapData {
-			things,
+			things: vec![things::Thing { x_pos: 0, y_pos: 0, angle: 90, doomed_num: 1, flags: 0 }],
 			linedefs: (0..4)
 				.map(|i| linedefs::Linedef {
 					vertex_1: i,
@@ -156,7 +155,7 @@ mod tests {
 					sector: 0,
 				})
 				.collect(),
-			vertexes: [(0, 0), (0, 256), (256, 256), (256, 0)]
+			vertexes: [(-128, -128), (-128, 128), (128, 128), (128, -128)]
 				.map(|(x, y)| vertexes::Vertex { x, y })
 				.into(),
 			sectors: vec![sectors::Sector {
@@ -175,13 +174,13 @@ mod tests {
 
 	#[test]
 	fn added_player_gets_mobj_at_its_start() {
-		let mut world = world(vec![thing(1, 64, 96, 90), thing(2, 128, 64, 0)]);
+		let mut world = world();
 		world.add_player(0);
 
 		let id = world.players[0].as_ref().unwrap().mobj.unwrap();
 		let body = world.mobjs.get(id).unwrap();
 
-		assert_eq!(body.pos, Vec3::new(64.0, 96.0, 16.0));
+		assert_eq!(body.pos, Vec3::new(0.0, 0.0, 16.0));
 		assert_eq!(body.angle, Angle::from_degrees(90.0));
 		assert_eq!(world.players[1], None);
 		assert_eq!(world.thinkers.len(), 1);
@@ -189,24 +188,24 @@ mod tests {
 
 	#[test]
 	fn player_without_a_start_gets_no_mobj() {
-		let mut world = world(vec![thing(2, 64, 64, 0)]);
-		world.add_player(0);
+		let mut world = world();
+		world.add_player(1);
 
-		assert_eq!(world.players[0], Some(Player { mobj: None }));
+		assert_eq!(world.players[1], Some(Player { mobj: None }));
 		assert_eq!(world.thinkers.len(), 0);
 	}
 
 	#[test]
 	#[should_panic = "already in the game"]
 	fn adding_a_player_twice_panics() {
-		let mut world = world(vec![thing(1, 64, 64, 0)]);
+		let mut world = world();
 		world.add_player(0);
 		world.add_player(0);
 	}
 
 	#[test]
 	fn add_returns_id_of_value() {
-		let mut world = world(Vec::new());
+		let mut world = world();
 		let mobj = world.add_mobj(Mobj::default());
 		let mover = world.add_mover(Mover {});
 		let light = world.add_light(Light {});
@@ -218,7 +217,7 @@ mod tests {
 
 	#[test]
 	fn thinkers_are_in_creation_order() {
-		let mut world = world(Vec::new());
+		let mut world = world();
 		let a = world.add_mobj(Mobj::default());
 		let b = world.add_mover(Mover {});
 		let c = world.add_light(Light {});
@@ -230,7 +229,7 @@ mod tests {
 
 	#[test]
 	fn compaction_removes_dead_thinkers_in_order() {
-		let mut world = world(Vec::new());
+		let mut world = world();
 		let a = world.add_mobj(Mobj::default());
 		let b = world.add_mobj(Mobj::default());
 		let c = world.add_mover(Mover {});
@@ -241,19 +240,55 @@ mod tests {
 		world.mobjs.remove(b);
 		world.movers.remove(c);
 		world.lights.remove(e);
-		world.tic(&TicCmd {});
+		world.tic(&TicCmd::default());
 
 		assert_eq!(world.thinkers, [Thinker::Mobj(a), Thinker::Light(d), Thinker::Mobj(f)]);
 	}
 
 	#[test]
 	fn player_view_is_at_body() {
-		let mut world = world(vec![thing(1, 64, 96, 90)]);
+		let mut world = world();
 		world.add_player(0);
-		let view = world.tic(&TicCmd {}).view.unwrap();
+		let view = world.tic(&TicCmd::default()).view.unwrap();
 
-		assert_eq!(view.pos, Vec3::new(64.0, 96.0, 16.0 + VIEW_HEIGHT));
+		assert_eq!(view.pos, Vec3::new(0.0, 0.0, 16.0 + VIEW_HEIGHT));
 		assert_eq!(view.angle, Angle::from_degrees(90.0));
 		assert_eq!(view.pitch, Angle::ZERO);
+	}
+
+	#[test]
+	fn turn_and_pitch_apply_to_body() {
+		let mut world = world();
+		world.add_player(0);
+		world.tic(&TicCmd { turn: 0.5, pitch: -0.25, ..TicCmd::default() });
+
+		let id = world.players[0].as_ref().unwrap().mobj.unwrap();
+		let body = world.mobjs.get(id).unwrap();
+
+		assert_eq!(body.angle, Angle::from_degrees(90.0) + Angle::from_radians(0.5));
+		assert_eq!(body.pitch, Angle::from_radians(-0.25));
+	}
+
+	#[test]
+	fn walks_and_strafes_relative_to_facing() {
+		let cases = [
+			(Vec2::new(0.0, 1.0), false, Vec2::new(0.0, 25.0 / 32.0)),
+			(Vec2::new(0.0, -1.0), false, Vec2::new(0.0, -25.0 / 32.0)),
+			(Vec2::new(1.0, 0.0), false, Vec2::new(24.0 / 32.0, 0.0)),
+			(Vec2::new(0.0, 1.0), true, Vec2::new(0.0, 50.0 / 32.0)),
+			(Vec2::new(-1.0, 0.0), true, Vec2::new(-40.0 / 32.0, 0.0)),
+			(Vec2::new(0.0, 0.5), false, Vec2::new(0.0, 12.5 / 32.0)),
+		];
+		for (movement, run, step) in cases {
+			let mut world = world();
+			world.add_player(0);
+			world.tic(&TicCmd { movement, run, ..TicCmd::default() });
+
+			let id = world.players[0].as_ref().unwrap().mobj.unwrap();
+			let body = world.mobjs.get(id).unwrap();
+
+			let expected = step.extend(16.0);
+			assert!(body.pos.abs_diff_eq(expected, 1e-4), "{movement} {run}");
+		}
 	}
 }

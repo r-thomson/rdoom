@@ -3,6 +3,9 @@ use std::collections::HashSet;
 use winit::event::ElementState;
 use winit::keyboard::KeyCode;
 
+/// How far one count of mouse movement turns the view, in radians.
+pub const RADIANS_PER_COUNT: f32 = 0.002;
+
 /// The current state of keyboard and mouse input.
 #[derive(Debug, Default)]
 pub struct Input {

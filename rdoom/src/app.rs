@@ -1,6 +1,6 @@
 use crate::free_camera::{self, MoveInput};
 use crate::gpu::Graphics;
-use crate::input::Input;
+use crate::input::{Input, RADIANS_PER_COUNT};
 use crate::tic_clock::TicClock;
 use glam::Vec2;
 use levels::{Level, LevelState};
@@ -27,6 +27,10 @@ pub struct App {
 	tic_clock: TicClock,
 	camera: Camera,
 	input: Input,
+	/// Mouse movement not yet sent in a tic command, in counts.
+	// TODO: Input can own this once the free camera no longer needs the
+	// per-frame movement
+	pending_look: Vec2,
 	last_frame: Option<Instant>,
 	/// Created once the event loop starts.
 	graphics: Option<Graphics>,
@@ -46,6 +50,7 @@ impl App {
 			tic_clock: TicClock::default(),
 			camera,
 			input: Input::default(),
+			pending_look: Vec2::ZERO,
 			last_frame: None,
 			graphics: None,
 			error: None,
@@ -58,20 +63,40 @@ impl App {
 	}
 
 	fn update_and_render(&mut self) {
-		let cmd = TicCmd {};
 		let now = Instant::now();
 		let seconds = self.last_frame.map_or(0.0, |last| (now - last).as_secs_f32());
 		self.last_frame = Some(now);
+
+		let look = self.input.take_look();
+		self.pending_look += look;
 		for _ in 0..self.tic_clock.advance(now) {
+			let cmd = self.build_tic_cmd();
 			self.world.tic(&cmd);
 		}
 
 		let move_input = self.move_input();
-		free_camera::turn(&mut self.camera, self.input.take_look());
+		free_camera::turn(&mut self.camera, look);
 		free_camera::fly(&mut self.camera, move_input, seconds.min(MAX_FRAME_TIME));
 
 		if let Some(graphics) = &mut self.graphics {
 			graphics.render(&self.camera);
+		}
+	}
+
+	/// Builds the next tic's command from the keys held now and the mouse
+	/// movement since the last command, which it clears.
+	fn build_tic_cmd(&mut self) -> TicCmd {
+		let look = std::mem::take(&mut self.pending_look) * RADIANS_PER_COUNT;
+		let input = &self.input;
+		TicCmd {
+			movement: Vec2::new(
+				input.axis(KeyCode::KeyD, KeyCode::KeyA),
+				input.axis(KeyCode::KeyW, KeyCode::KeyS),
+			),
+			run: input.is_held(KeyCode::ShiftLeft) || input.is_held(KeyCode::ShiftRight),
+			// Mouse right and down are positive; turning left and looking up are
+			turn: -look.x,
+			pitch: -look.y,
 		}
 	}
 
@@ -81,6 +106,7 @@ impl App {
 		if !focused {
 			self.input.focus_lost();
 		}
+		self.pending_look = Vec2::ZERO;
 		let captured =
 			(self.graphics.as_ref()).is_some_and(|graphics| graphics.capture_mouse(focused));
 		self.input.set_mouse_captured(captured);
