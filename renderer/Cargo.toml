@@ -1,7 +1,8 @@
 [package]
 name = "renderer"
 version = "0.0.0"
-edition = "2024"
+edition.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 bytemuck = { version = "1.25.2", features = ["derive"] }
