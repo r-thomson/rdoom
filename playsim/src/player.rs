@@ -32,10 +32,11 @@ impl Player {
 			(body.pitch.radians() + cmd.pitch).clamp(-MAX_VIEW_PITCH, MAX_VIEW_PITCH),
 		);
 
-		// TODO: check if the player is on the ground
-		let thrust = cmd.movement * (if cmd.run { RUN_THRUST } else { WALK_THRUST });
-		let forward = body.angle.to_vec2();
-		let right = (body.angle - Angle::QUARTER_TURN).to_vec2();
-		body.vel += (forward * thrust.y + right * thrust.x).extend(0.0);
+		if body.on_ground() {
+			let thrust = cmd.movement * (if cmd.run { RUN_THRUST } else { WALK_THRUST });
+			let forward = body.angle.to_vec2();
+			let right = (body.angle - Angle::QUARTER_TURN).to_vec2();
+			body.vel += (forward * thrust.y + right * thrust.x).extend(0.0);
+		}
 	}
 }

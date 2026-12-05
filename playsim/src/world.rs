@@ -66,6 +66,7 @@ impl World {
 			angle,
 			radius: PLAYER_RADIUS,
 			height: PLAYER_HEIGHT,
+			floor_z: floor,
 			..Mobj::default()
 		}))
 	}
@@ -291,5 +292,39 @@ mod tests {
 			let expected = step.extend(16.0);
 			assert!(body.pos.abs_diff_eq(expected, 1e-4), "{movement} {run}");
 		}
+	}
+
+	#[test]
+	fn falls_with_gravity_onto_the_floor() {
+		let mut world = world();
+		world.add_player(0);
+		let body_id = world.players[0].as_ref().unwrap().mobj.unwrap();
+		world.mobjs.get_mut(body_id).unwrap().pos.z = 32.0;
+
+		let heights: Vec<f32> = (0..7)
+			.map(|_| {
+				world.tic(&TicCmd::default());
+				world.mobjs.get(body_id).unwrap().pos.z
+			})
+			.collect();
+
+		assert_eq!(heights, [32.0, 30.0, 27.0, 23.0, 18.0, 16.0, 16.0]);
+		assert_eq!(world.mobjs.get(body_id).unwrap().vel.z, 0.0);
+	}
+
+	#[test]
+	fn no_thrust_or_friction_in_the_air() {
+		let mut world = world();
+		world.add_player(0);
+		let body_id = world.players[0].as_ref().unwrap().mobj.unwrap();
+		let body = world.mobjs.get_mut(body_id).unwrap();
+		body.pos.z = 64.0;
+		body.vel = Vec3::X;
+
+		world.tic(&TicCmd::default());
+		world.tic(&TicCmd { movement: Vec2::Y, ..TicCmd::default() });
+
+		let body = world.mobjs.get(body_id).unwrap();
+		assert_eq!(body.vel.truncate(), Vec2::X);
 	}
 }

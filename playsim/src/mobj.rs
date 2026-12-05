@@ -9,6 +9,9 @@ pub type MobjId = arena::Key<Mobj>;
 /// The fraction of a moving mobj's velocity that is retained each tic.
 pub(crate) const FRICTION: f32 = 0xE800 as f32 / 65536.0;
 
+/// How fast a falling mobj accelerates, in map units/tic/tic.
+pub(crate) const GRAVITY: f32 = 1.0;
+
 /// A map object: monsters, projectiles, decorations, etc. Called "things" then
 /// they are placed in the map.
 #[derive(Debug, Clone, Default)]
@@ -23,17 +26,43 @@ pub struct Mobj {
 	pub(crate) pitch: Angle,
 	pub(crate) radius: f32,
 	pub(crate) height: f32,
+
+	/// The height of the floor under the mobj, as of its last move.
+	pub(crate) floor_z: f32,
+}
+
+impl Mobj {
+	pub(crate) fn on_ground(&self) -> bool {
+		self.pos.z <= self.floor_z
+	}
 }
 
 impl Think for Mobj {
 	fn think(world: &mut World, id: MobjId) {
 		let Some(mobj) = world.mobjs.get_mut(id) else { return };
 
-		// TODO: placeholder for full think()
-		mobj.pos += mobj.vel;
-		mobj.vel *= FRICTION;
-		if let Some(sector_id) = world.level.sector_at(mobj.pos.truncate()) {
-			mobj.pos.z = world.state.sectors[sector_id].floor_height;
+		mobj.pos += mobj.vel.truncate().extend(0.0);
+		if let Some(sector) = world.level.sector_at(mobj.pos.truncate()) {
+			// TODO: floor_z should be the highest point in the mobj's radius
+			mobj.floor_z = world.state.sectors[sector].floor_height;
 		}
+
+		if mobj.on_ground() {
+			mobj.vel.x *= FRICTION;
+			mobj.vel.y *= FRICTION;
+		}
+
+		// TODO: ceiling collision
+		mobj.pos.z += mobj.vel.z;
+		if mobj.on_ground() {
+			// TODO: there's no step height limit
+			mobj.pos.z = mobj.floor_z;
+			mobj.vel.z = mobj.vel.z.max(0.0);
+		} else {
+			// Match vanilla behavior where mobjs start falling a twice gravity
+			mobj.vel.z -= if mobj.vel.z == 0.0 { 2.0 * GRAVITY } else { GRAVITY };
+		}
+
+		// TODO: mobj state machine
 	}
 }
