@@ -1,6 +1,6 @@
 # Architecture Overview
 
-rdoom plays Doom IWADs and vanilla-compatible PWADs. The game simulation runs at a fixed 35 Hz, while a [wgpu](https://wgpu.rs)-based renderer draws at arbitrary framerates.
+rdoom plays Doom IWADs and vanilla-compatible or limit-removing PWADs. The game simulation runs at a fixed 35 Hz, while a [wgpu](https://wgpu.rs)-based renderer draws at arbitrary framerates.
 
 This is a clean-room re-implementation of Doom, not a translation of id's C code to Rust.
 
