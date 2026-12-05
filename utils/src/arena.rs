@@ -80,6 +80,22 @@ impl<T> Arena<T> {
 		Key { index, generation: self.slots[index as usize].generation, _marker: PhantomData }
 	}
 
+	/// Returns an iterator over every value, in no particular order.
+	pub fn values(&self) -> impl Iterator<Item = &T> {
+		self.slots.iter().filter_map(|slot| match &slot.entry {
+			Entry::Occupied(value) => Some(value),
+			Entry::Free { .. } => None,
+		})
+	}
+
+	/// Returns an iterator over every value, in no particular order.
+	pub fn values_mut(&mut self) -> impl Iterator<Item = &mut T> {
+		self.slots.iter_mut().filter_map(|slot| match &mut slot.entry {
+			Entry::Occupied(value) => Some(value),
+			Entry::Free { .. } => None,
+		})
+	}
+
 	pub fn remove(&mut self, key: Key<T>) -> Option<T> {
 		let slot = self.slots.get_mut(key.index as usize)?;
 		if slot.generation != key.generation || matches!(slot.entry, Entry::Free { .. }) {
@@ -190,6 +206,23 @@ mod tests {
 		assert_eq!(arena.get(c), Some(&"c"));
 		assert_eq!(arena.get(d), Some(&"d"));
 		assert_eq!(arena.get(e), Some(&"e"));
+	}
+
+	#[test]
+	fn values_skips_removed_values() {
+		let mut arena = Arena::new();
+		let a = arena.insert(1);
+		arena.insert(2);
+		arena.insert(3);
+		arena.remove(a);
+
+		let mut values: Vec<i32> = arena.values().copied().collect();
+		values.sort();
+		assert_eq!(values, [2, 3]);
+
+		let mut values: Vec<i32> = arena.values_mut().map(|value| *value).collect();
+		values.sort();
+		assert_eq!(values, [2, 3]);
 	}
 
 	#[test]
