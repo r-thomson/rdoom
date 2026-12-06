@@ -57,8 +57,7 @@ impl World {
 		let start = self.level.things().iter().rev().find(|thing| thing.doomed_num == start_num)?;
 
 		let (pos, angle) = (start.pos, start.angle);
-		let floor =
-			self.level.sector_at(pos).map_or(0.0, |sector| self.state.sectors[sector].floor_height);
+		let floor = self.state.sectors[self.level.sector_near(pos)].floor_height;
 
 		Some(self.add_mobj(Mobj {
 			player: Some(slot),

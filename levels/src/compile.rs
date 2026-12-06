@@ -95,12 +95,12 @@ pub fn compile(map: &MapData) -> Result<CompiledLevel, CompileError> {
 	group_lines_by_sector(&mut sectors, &lines, &sides);
 	warn_for_unclosed_sectors(&vertices, &lines, &sides, &mut warnings);
 
-	let subsectors = build_subsectors(&mut vertices, &lines, &sides, &mut warnings);
+	let (subsectors, bsp) = build_subsectors(&mut vertices, &lines, &sides, &mut warnings);
 
 	let things = map.things.iter().map(compile_thing).collect();
 
 	Ok(CompiledLevel {
-		level: Level { vertices, lines, sides, sectors, subsectors, things },
+		level: Level { vertices, lines, sides, sectors, subsectors, bsp, things },
 		state: LevelState { sectors: sector_states, lines: line_states, sides: side_states },
 		warnings,
 	})
@@ -302,12 +302,26 @@ mod tests {
 		assert_eq!(level.sector_at(Vec2::new(96.0, 16.0)), Some(SectorId::new(1)));
 		assert_eq!(level.sector_at(Vec2::new(200.0, 16.0)), None);
 
-		// The shared edge runs up room 0's east side, so its points are room 0's
+		// The map is split along the shared line, whose front faces room 0
 		assert_eq!(level.sector_at(Vec2::new(64.0, 32.0)), Some(SectorId::new(0)));
+
+		// Within `EPSILON` of the map's edge counts as inside it
+		assert_eq!(level.sector_at(Vec2::new(-0.0005, 32.0)), Some(SectorId::new(0)));
+		assert_eq!(level.sector_at(Vec2::new(-0.01, 32.0)), None);
 	}
 
 	#[test]
-	fn points_along_a_diagonal_edge_are_in_exactly_one_subsector() {
+	fn void_is_near_the_sector_of_its_cell() {
+		let map = two_rooms();
+		let level = compile(&map).unwrap().level;
+
+		assert_eq!(level.sector_near(Vec2::new(-100.0, 200.0)), SectorId::new(0));
+		assert_eq!(level.sector_near(Vec2::new(5000.0, -16.0)), SectorId::new(1));
+		assert_eq!(level.sector_near(Vec2::new(96.0, 16.0)), SectorId::new(1));
+	}
+
+	#[test]
+	fn points_beside_a_diagonal_line_are_on_its_side() {
 		// A rectangle cut corner to corner by a two-sided line: sector 0 below
 		// it, sector 1 above
 		use lumps::linedefs::NO_SIDEDEF;
@@ -326,17 +340,14 @@ mod tests {
 		};
 		let level = compile(&map).unwrap().level;
 
-		// On the diagonal and a hair either side of it, where rounding decides
+		// A hair either side of the diagonal, pointing into sector 1
 		let normal = Vec2::new(-700.0, 1000.0).normalize();
 		for i in 1..1000 {
-			let on_edge = Vec2::new(1000.0, 700.0) * (i as f32 / 1000.0);
-			for offset in [-1e-4, -1e-6, 0.0, 1e-6, 1e-4] {
-				let pos = on_edge + normal * offset;
-				let containing = (level.subsectors().iter())
-					.filter(|subsector| level.subsector_contains(subsector, pos))
-					.count();
-				assert_eq!(containing, 1, "{pos}");
-			}
+			let on_line = Vec2::new(1000.0, 700.0) * (i as f32 / 1000.0);
+			let below = on_line - normal * 0.01;
+			let above = on_line + normal * 0.01;
+			assert_eq!(level.sector_at(below), Some(SectorId::new(0)), "{below}");
+			assert_eq!(level.sector_at(above), Some(SectorId::new(1)), "{above}");
 		}
 	}
 

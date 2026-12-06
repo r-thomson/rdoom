@@ -1,6 +1,6 @@
 use crate::thinker::Think;
 use crate::world::World;
-use glam::Vec3;
+use glam::{Vec3, Vec3Swizzles};
 use utils::angle::Angle;
 use utils::arena;
 
@@ -43,11 +43,9 @@ impl Think for Mobj {
 	fn think(world: &mut World, id: MobjId) {
 		let Some(mobj) = world.mobjs.get_mut(id) else { return };
 
-		mobj.pos += mobj.vel.truncate().extend(0.0);
-		if let Some(sector) = world.level.sector_at(mobj.pos.truncate()) {
-			// TODO: floor_z should be the highest point in the mobj's radius
-			mobj.floor_z = world.state.sectors[sector].floor_height;
-		}
+		mobj.pos += mobj.vel.xy().extend(0.0);
+		// TODO: floor_z should be the highest point in the mobj's radius
+		mobj.floor_z = world.state.sectors[world.level.sector_near(mobj.pos.xy())].floor_height;
 
 		if mobj.on_ground() {
 			mobj.vel.x *= FRICTION;

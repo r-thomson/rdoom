@@ -3,11 +3,15 @@ use utils::angle::Angle;
 use utils::itertools::IteratorExt;
 use utils::typed_index::{Index, Indexed};
 
+/// Points closer than this to a line, in map units, count as on it.
+pub(crate) const EPSILON: f64 = 1.0 / 1024.0;
+
 pub type VertexId = Index<Vertex>;
 pub type LineId = Index<Line>;
 pub type SideId = Index<Side>;
 pub type SectorId = Index<Sector>;
 pub type SubsectorId = Index<Subsector>;
+pub(crate) type BspNodeId = Index<BspNode>;
 pub type ThingId = Index<Thing>;
 
 impl Indexed for Vertex {
@@ -28,6 +32,10 @@ impl Indexed for Sector {
 
 impl Indexed for Subsector {
 	type Kind = Subsector;
+}
+
+impl Indexed for BspNode {
+	type Kind = BspNode;
 }
 
 impl Indexed for Thing {
@@ -107,6 +115,54 @@ pub struct Thing {
 	pub multiplayer_only: bool,
 }
 
+/// A BSP tree whose leaves are the level's subsectors.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Bsp {
+	pub(crate) nodes: Vec<BspNode>,
+	pub(crate) root: BspChild,
+}
+
+/// A BSP cell, split along a map line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct BspNode {
+	/// A point on the partition line.
+	pub(crate) origin: Vec2,
+	/// The direction the partition line runs. Its front is to the right.
+	pub(crate) dir: Vec2,
+	pub(crate) front: BspChild,
+	pub(crate) back: BspChild,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BspChild {
+	Node(BspNodeId),
+	Subsector(SubsectorId),
+}
+
+impl Bsp {
+	/// Returns the subsector whose cell holds `pos`. Points on a partition
+	/// line go to its front.
+	pub(crate) fn leaf_at(&self, pos: Vec2) -> SubsectorId {
+		let mut child = self.root;
+		loop {
+			match child {
+				BspChild::Subsector(subsector) => return subsector,
+				BspChild::Node(node) => {
+					let node = &self.nodes[node];
+					child = if node.has_in_front(pos) { node.front } else { node.back };
+				}
+			}
+		}
+	}
+}
+
+impl BspNode {
+	/// Returns whether `pos` is in front of (or on) the partition line.
+	fn has_in_front(&self, pos: Vec2) -> bool {
+		(pos - self.origin).perp_dot(self.dir) >= 0.0
+	}
+}
+
 /// The complete static geometry of a map. Includes only parts of the map that
 /// don't change at runtime.
 #[derive(Debug)]
@@ -117,6 +173,7 @@ pub struct Level {
 	pub(crate) sectors: Vec<Sector>,
 	pub(crate) things: Vec<Thing>,
 	pub(crate) subsectors: Vec<Subsector>,
+	pub(crate) bsp: Bsp,
 }
 
 impl Level {
@@ -155,30 +212,40 @@ impl Level {
 	}
 
 	/// Returns the sector whose floor is at `pos`, or `None` if in void space.
-	///
-	/// If a point lies exactly on an edge between two subsectors, this function
-	/// chooses the sector whose edge runs upward (or rightward, if horizontal).
 	pub fn sector_at(&self, pos: Vec2) -> Option<SectorId> {
-		// TODO: optimize this O(N) search with something like the blockmap
-		self.subsectors
-			.iter()
-			.find(|subsector| self.subsector_contains(subsector, pos))
-			.map(|subsector| subsector.sector)
+		self.subsector_at(pos).map(|subsector| self.subsectors[subsector].sector)
 	}
 
-	pub(crate) fn subsector_contains(&self, subsector: &Subsector, pos: Vec2) -> bool {
-		let vertices = subsector.vertices.iter().map(|&vertex| self.vertices[vertex].pos);
-		vertices.circular_pairwise().all(|(a, b)| {
-			let runs_up = (a.y, a.x) < (b.y, b.x);
+	/// Returns the sector whose floor is at or near `pos`. See `subsector_near`.
+	pub fn sector_near(&self, pos: Vec2) -> SectorId {
+		self.subsectors[self.subsector_near(pos)].sector
+	}
 
-			// Which side of the edge `pos` is on: positive to the left, negative
-			// to the right, zero on the line.
-			let (low, high) = if runs_up { (a, b) } else { (b, a) };
-			let left_of_upward = (high - low).perp_dot(pos - low);
-			let left = if runs_up { left_of_upward } else { -left_of_upward };
+	/// Returns the subsector within `EPSILON` of `pos`, or `None` if in void space.
+	pub fn subsector_at(&self, pos: Vec2) -> Option<SubsectorId> {
+		let subsector = self.bsp.leaf_at(pos);
+		self.subsector_contains(&self.subsectors[subsector], pos).then_some(subsector)
+	}
 
-			// Inside a counterclockwise polygon is left of every edge
-			left > 0.0 || (left == 0.0 && runs_up)
+	/// Returns the subsector at or near `pos`.
+	///
+	/// If `pos` is in void space, this function returns the nearest subsector in
+	/// the BSP, which isn't necessarily the physically closest sector.
+	pub fn subsector_near(&self, pos: Vec2) -> SubsectorId {
+		self.bsp.leaf_at(pos)
+	}
+
+	/// Returns whether `pos` is inside `subsector`, or within `EPSILON` of it.
+	fn subsector_contains(&self, subsector: &Subsector, pos: Vec2) -> bool {
+		let corners = subsector.vertices.iter().map(|&vertex| self.vertices[vertex].pos);
+		let epsilon = EPSILON as f32;
+
+		// Inside a counterclockwise polygon is left of every edge
+		corners.circular_pairwise().all(|(a, b)| {
+			let edge = b - a;
+			// The distance to the edge's left, times the edge's length
+			let cross = edge.perp_dot(pos - a);
+			cross >= 0.0 || cross.powi(2) <= epsilon.powi(2) * edge.length_squared()
 		})
 	}
 }

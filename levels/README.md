@@ -34,8 +34,10 @@ In this model, a **sector** is really just a set of shared properties (floor/cei
 
 Rather than sub-dividing each sector's outline separately, the whole map is divided up at once along its lines. This happens in three steps:
 
-1. **Partition.** The map is repeatedly split along its own lines, building a temporary [BSP tree][Binary Space Partitioning], until every piece is convex and bordered by one sector's sides, or can't be split any further.
+1. **Partition.** The map is repeatedly split along its own lines, building a [BSP tree][Binary Space Partitioning], until every piece is convex and bordered by one sector's sides, or can't be split any further.
 2. **Weld.** Each piece's corners are merged into the level's vertex list, so neighboring pieces share vertices. Any vertex lying along a piece's edge is added to it, so there are no gaps or T-junctions where pieces meet.
 3. **Assign.** Each piece goes to the sector on the inner side of its surrounding lines, so it doesn't matter whether a sector's lines form a sensible shape.
+
+The BSP tree is kept (minus any pieces that welded down to nothing) and used for "subsector at point" operations. Because the BSP covers the whole plane, sectors "bleed" into void space, similarly to vanilla.
 
 [Binary Space Partitioning]: https://en.wikipedia.org/wiki/Binary_space_partitioning

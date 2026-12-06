@@ -90,7 +90,7 @@ fn every_player_start_is_in_a_sector() {
 		let starts = level.things().iter().filter(|thing| (1..=4).contains(&thing.doomed_num));
 		for thing in starts {
 			let sector = level.sector_at(thing.pos);
-			assert!(sector.is_some(), "{name}: player start at {} is in the void", thing.pos);
+			assert!(sector.is_some(), "{name}: player start at {} is in void space", thing.pos);
 		}
 	}
 }
@@ -123,6 +123,24 @@ fn every_subsector_is_convex_and_counterclockwise() {
 
 			let area = geometry::poly_area(&polygon);
 			assert!(area > 0.0, "{name}: subsector {i} is clockwise");
+		}
+	}
+}
+
+#[test]
+fn every_subsector_is_found_inside_it() {
+	for (name, _, compiled) in COMPILED_MAPS.iter() {
+		let level = &compiled.level;
+		for (i, subsector) in level.subsectors().iter().enumerate() {
+			let polygon = subsector_to_polygon(level, subsector);
+			let point_inside = polygon.iter().sum::<DVec2>() / polygon.len() as f64;
+			let found = level.subsector_at(point_inside.as_vec2());
+
+			assert_eq!(
+				found.map(|id| id.index()),
+				Some(i),
+				"{name}: point {point_inside} in subsector {i} found in {found:?}"
+			);
 		}
 	}
 }

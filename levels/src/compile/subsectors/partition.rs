@@ -1,7 +1,9 @@
 //! Cuts a map into convex leaves with a GL-style BSP along its lines.
 
 use super::EPSILON;
-use crate::level::{Line, LineId, SectorId, Side, Vertex};
+use crate::level::{
+	Bsp, BspChild, BspNode, BspNodeId, Line, LineId, SectorId, Side, SubsectorId, Vertex,
+};
 use glam::DVec2;
 use std::collections::HashSet;
 use utils::geometry;
@@ -28,12 +30,16 @@ pub(super) struct Seg {
 	pub(super) sector: SectorId,
 }
 
-/// Cuts the map into convex leaves, each of whose segs all face into it.
-pub(super) fn partition(vertices: &[Vertex], lines: &[Line], sides: &[Side]) -> Vec<Leaf> {
+/// Cuts the map into convex leaves, each of whose segs all face into it, and
+/// returns them with the tree that finds them.
+///
+/// The tree's subsector IDs are indices into the leaves, which become subsector
+/// IDs only once the leaves are pruned.
+pub(super) fn partition(vertices: &[Vertex], lines: &[Line], sides: &[Side]) -> (Vec<Leaf>, Bsp) {
 	let segs = initial_segs(vertices, lines, sides);
-	let mut builder = BspBuilder { vertices, lines, leaves: Vec::new() };
-	builder.build(segs, bounding_cell(vertices));
-	builder.leaves
+	let mut builder = BspBuilder { vertices, lines, leaves: Vec::new(), nodes: Vec::new() };
+	let root = builder.build(segs, bounding_cell(vertices));
+	(builder.leaves, Bsp { nodes: builder.nodes, root })
 }
 
 /// Returns one seg per side of each line. Lines with the same sector on both
@@ -71,24 +77,33 @@ struct BspBuilder<'a> {
 	vertices: &'a [Vertex],
 	lines: &'a [Line],
 	leaves: Vec<Leaf>,
+	nodes: Vec<BspNode>,
 }
 
 impl BspBuilder<'_> {
-	/// Partitions `segs`, which lie in the convex `cell`, into leaves.
-	fn build(&mut self, segs: Vec<Seg>, cell: Vec<DVec2>) {
+	/// Partitions `segs`, which lie in the convex `cell`, into leaves, and
+	/// returns the subtree that holds them.
+	fn build(&mut self, segs: Vec<Seg>, cell: Vec<DVec2>) -> BspChild {
 		let Some(line) = self.choose_partition(&segs) else {
 			// The leaf's polygon is the cell cut down to its segs' side of each
 			let polygon = segs.iter().fold(cell, |polygon, seg| {
 				geometry::clip_convex(&polygon, seg.segment.line(), EPSILON)
 			});
 			self.leaves.push(Leaf { polygon, segs });
-			return;
+			return BspChild::Subsector(SubsectorId::new(self.leaves.len() - 1));
 		};
 
 		let plane = self.line_plane(line);
 		let (front_segs, back_segs) = split_segs(segs, plane);
-		self.build(front_segs, geometry::clip_convex(&cell, plane, EPSILON));
-		self.build(back_segs, geometry::clip_convex(&cell, plane.reversed(), EPSILON));
+		let front = self.build(front_segs, geometry::clip_convex(&cell, plane, EPSILON));
+		let back = self.build(back_segs, geometry::clip_convex(&cell, plane.reversed(), EPSILON));
+
+		// Map vertices are whole numbers, so the partition is exact in f32
+		let line = &self.lines[line];
+		let origin = self.vertices[line.v1].pos;
+		let dir = self.vertices[line.v2].pos - origin;
+		self.nodes.push(BspNode { origin, dir, front, back });
+		BspChild::Node(BspNodeId::new(self.nodes.len() - 1))
 	}
 
 	/// Returns the half-plane in front of `line`.
