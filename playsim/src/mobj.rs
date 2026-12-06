@@ -21,9 +21,11 @@ pub struct Mobj {
 	pub(crate) player: Option<usize>,
 
 	pub(crate) pos: Vec3,
+	pub(crate) prev_pos: Vec3, // For interpolation
 	pub(crate) vel: Vec3,
 	pub(crate) angle: Angle,
 	pub(crate) pitch: Angle,
+
 	pub(crate) radius: f32,
 	pub(crate) height: f32,
 

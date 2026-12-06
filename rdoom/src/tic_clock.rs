@@ -33,6 +33,12 @@ impl TicClock {
 		self.since_last_tic = Duration::from_nanos((since_last_tic_ns % tic_ns) as u64);
 		(since_last_tic_ns / tic_ns).min(MAX_TICS_PER_ADVANCE.into()) as u32
 	}
+
+	/// Returns the fraction of a tic that has passed between the latest tic and
+	/// the most recent `advance`.
+	pub fn alpha(&self) -> f32 {
+		self.since_last_tic.div_duration_f32(TIC)
+	}
 }
 
 #[cfg(test)]
@@ -54,6 +60,17 @@ mod tests {
 		assert_eq!(clock.advance(start + TIC.mul_f64(0.5)), 0);
 		assert_eq!(clock.advance(start + TIC.mul_f64(2.5)), 2);
 		assert_eq!(clock.advance(start + TIC.mul_f64(3.0)), 1);
+	}
+
+	#[test]
+	fn alpha_is_the_fraction_of_a_tic_since_the_latest() {
+		let start = Instant::now();
+		let mut clock = TicClock::default();
+		clock.advance(start);
+		assert_eq!(clock.alpha(), 0.0);
+
+		clock.advance(start + TIC.mul_f64(2.25));
+		assert!((clock.alpha() - 0.25).abs() < 1e-6);
 	}
 
 	#[test]

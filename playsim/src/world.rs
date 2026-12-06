@@ -71,7 +71,8 @@ impl World {
 		}))
 	}
 
-	pub(crate) fn add_mobj(&mut self, mobj: Mobj) -> MobjId {
+	pub(crate) fn add_mobj(&mut self, mut mobj: Mobj) -> MobjId {
+		mobj.prev_pos = mobj.pos;
 		let id = self.mobjs.insert(mobj);
 		self.thinkers.push(Thinker::Mobj(id));
 		id
@@ -94,6 +95,8 @@ impl World {
 	/// Runs every thinker once, in creation order. This effectively advances the
 	/// game state by one tic.
 	pub fn tic(&mut self, cmd: &TicCmd) -> TicOutput {
+		self.clear_interpolation();
+
 		// TODO: assumes a single player
 		Player::think(self, 0, cmd);
 
@@ -107,6 +110,12 @@ impl World {
 		self.compact_thinkers();
 
 		TicOutput { view: self.view_position() }
+	}
+
+	fn clear_interpolation(&mut self) {
+		for mobj in self.mobjs.values_mut() {
+			mobj.prev_pos = mobj.pos;
+		}
 	}
 
 	fn compact_thinkers(&mut self) {
@@ -248,6 +257,24 @@ mod tests {
 	}
 
 	#[test]
+	fn mobj_movement_interpolation() {
+		let mut world = world();
+		let start = Vec3::new(0.0, 0.0, 16.0);
+		let id = world.add_mobj(Mobj { pos: start, vel: Vec3::X, ..Mobj::default() });
+		assert_eq!(world.mobjs.get(id).unwrap().prev_pos, start);
+
+		world.tic(&TicCmd::default());
+		let mobj = world.mobjs.get(id).unwrap();
+		assert_eq!(mobj.prev_pos, start);
+		let first_pos = mobj.pos;
+
+		world.tic(&TicCmd::default());
+		let mobj = world.mobjs.get(id).unwrap();
+		assert_eq!(mobj.prev_pos, first_pos);
+		assert!(mobj.pos.x > first_pos.x);
+	}
+
+	#[test]
 	fn player_view_is_at_body() {
 		let mut world = world();
 		world.add_player(0);
@@ -298,33 +325,33 @@ mod tests {
 	fn falls_with_gravity_onto_the_floor() {
 		let mut world = world();
 		world.add_player(0);
-		let body_id = world.players[0].as_ref().unwrap().mobj.unwrap();
-		world.mobjs.get_mut(body_id).unwrap().pos.z = 32.0;
+		let id = world.players[0].as_ref().unwrap().mobj.unwrap();
+		world.mobjs.get_mut(id).unwrap().pos.z = 32.0;
 
 		let heights: Vec<f32> = (0..7)
 			.map(|_| {
 				world.tic(&TicCmd::default());
-				world.mobjs.get(body_id).unwrap().pos.z
+				world.mobjs.get(id).unwrap().pos.z
 			})
 			.collect();
 
 		assert_eq!(heights, [32.0, 30.0, 27.0, 23.0, 18.0, 16.0, 16.0]);
-		assert_eq!(world.mobjs.get(body_id).unwrap().vel.z, 0.0);
+		assert_eq!(world.mobjs.get(id).unwrap().vel.z, 0.0);
 	}
 
 	#[test]
 	fn no_thrust_or_friction_in_the_air() {
 		let mut world = world();
 		world.add_player(0);
-		let body_id = world.players[0].as_ref().unwrap().mobj.unwrap();
-		let body = world.mobjs.get_mut(body_id).unwrap();
+		let id = world.players[0].as_ref().unwrap().mobj.unwrap();
+		let body = world.mobjs.get_mut(id).unwrap();
 		body.pos.z = 64.0;
 		body.vel = Vec3::X;
 
 		world.tic(&TicCmd::default());
 		world.tic(&TicCmd { movement: Vec2::Y, ..TicCmd::default() });
 
-		let body = world.mobjs.get(body_id).unwrap();
+		let body = world.mobjs.get(id).unwrap();
 		assert_eq!(body.vel.truncate(), Vec2::X);
 	}
 }

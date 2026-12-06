@@ -27,12 +27,19 @@ pub struct TicOutput {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewPosition {
 	pub pos: Vec3,
+	pub prev_pos: Vec3, // For interpolation
 	pub angle: Angle,
 	pub pitch: Angle,
 }
 
 impl ViewPosition {
 	pub(crate) fn for_mobj(mobj: &Mobj) -> Self {
-		Self { pos: mobj.pos + Vec3::Z * VIEW_HEIGHT, angle: mobj.angle, pitch: mobj.pitch }
+		let eye = Vec3::Z * VIEW_HEIGHT;
+		Self {
+			pos: mobj.pos + eye,
+			prev_pos: mobj.prev_pos + eye,
+			angle: mobj.angle,
+			pitch: mobj.pitch,
+		}
 	}
 }

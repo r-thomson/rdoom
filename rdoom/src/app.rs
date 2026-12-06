@@ -80,16 +80,17 @@ impl App {
 		}
 	}
 
-	/// Returns the camera for this frame: the latest tic's view, turned by the
-	/// mouse movement that hasn't reached a tic yet, so looking around responds
-	/// at the frame rate rather than the tic rate.
+	/// Returns the camera for this frame.
+	///
+	/// Its position is interpolated between the latest two tics. Pending mouse
+	/// movement is added to the pitch and yaw for more responsive controls.
 	fn camera(&self) -> Camera {
 		// TODO: a map without a player 1 start should be a load error, not a panic
 		let view = self.view.expect("map has no player 1 start");
 		let look = look_radians(self.input.pending_look());
 		let pitch = (view.pitch.radians() + look.y).clamp(-MAX_VIEW_PITCH, MAX_VIEW_PITCH);
 		Camera {
-			pos: view.pos,
+			pos: view.prev_pos.lerp(view.pos, self.tic_clock.alpha()),
 			yaw: view.angle + Angle::from_radians(look.x),
 			pitch: Angle::from_radians(pitch),
 		}
