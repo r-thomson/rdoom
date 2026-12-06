@@ -9,9 +9,11 @@ This project uses rustfmt (`cargo fmt`) and Clippy (`cargo clippy`). Checked-in 
 Follow the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/naming.html).
 
 * Functions that only compute/build a value are named for what they return: `str::len()`, `iter::once()`.
-* Functions that perform an effect are named with a verb: `Vec::push()`, `slice::sort()`, `HashMap::clear()`.
+* Functions that perform an effect are named with a verb phrase: `Vec::push()`, `slice::sort()`, `HashMap::clear()`.
 * Constructors follow `new()` (primary), `with_*()` (secondary, extra options) and `from_*()` (type conversion).
 * Conversions follow `as_*()` (cheap, borrowed), `to_*()` (expensive or owned) and `into_*()` (consumes `self`).
+
+Choose the shortest name that's unambiguous where it's used. Names need to make sense on their own, without reading the implementation or docs.
 
 ## Documentation Style
 
