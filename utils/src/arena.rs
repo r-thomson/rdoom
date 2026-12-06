@@ -80,6 +80,28 @@ impl<T> Arena<T> {
 		Key { index, generation: self.slots[index as usize].generation, _marker: PhantomData }
 	}
 
+	/// Returns an iterator over every (key, value) pair, in no particular order.
+	pub fn iter(&self) -> impl Iterator<Item = (Key<T>, &T)> {
+		self.slots.iter().enumerate().filter_map(|(index, slot)| match &slot.entry {
+			Entry::Occupied(value) => Some((
+				Key { index: index as u32, generation: slot.generation, _marker: PhantomData },
+				value,
+			)),
+			Entry::Free { .. } => None,
+		})
+	}
+
+	/// Returns an iterator over every (key, value) pair, in no particular order.
+	pub fn iter_mut(&mut self) -> impl Iterator<Item = (Key<T>, &mut T)> {
+		self.slots.iter_mut().enumerate().filter_map(|(index, slot)| match &mut slot.entry {
+			Entry::Occupied(value) => Some((
+				Key { index: index as u32, generation: slot.generation, _marker: PhantomData },
+				value,
+			)),
+			Entry::Free { .. } => None,
+		})
+	}
+
 	/// Returns an iterator over every value, in no particular order.
 	pub fn values(&self) -> impl Iterator<Item = &T> {
 		self.slots.iter().filter_map(|slot| match &slot.entry {
@@ -206,6 +228,25 @@ mod tests {
 		assert_eq!(arena.get(c), Some(&"c"));
 		assert_eq!(arena.get(d), Some(&"d"));
 		assert_eq!(arena.get(e), Some(&"e"));
+	}
+
+	#[test]
+	fn iter_pairs_live_keys_with_values() {
+		let mut arena = Arena::new();
+		let a = arena.insert(1);
+		let b = arena.insert(2);
+		arena.remove(a);
+		let c = arena.insert(3);
+
+		let mut pairs: Vec<(Key<i32>, i32)> =
+			arena.iter().map(|(key, &value)| (key, value)).collect();
+		pairs.sort_by_key(|&(_, value)| value);
+		assert_eq!(pairs, [(b, 2), (c, 3)]);
+
+		let mut pairs: Vec<(Key<i32>, i32)> =
+			arena.iter_mut().map(|(key, &mut value)| (key, value)).collect();
+		pairs.sort_by_key(|&(_, value)| value);
+		assert_eq!(pairs, [(b, 2), (c, 3)]);
 	}
 
 	#[test]
