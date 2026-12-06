@@ -113,7 +113,7 @@ impl World {
 
 	fn clear_interpolation(&mut self) {
 		for mobj in self.mobjs.values_mut() {
-			mobj.prev_pos = mobj.pos;
+			mobj.clear_interpolation();
 		}
 	}
 

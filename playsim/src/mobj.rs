@@ -37,6 +37,10 @@ impl Mobj {
 	pub(crate) fn on_ground(&self) -> bool {
 		self.pos.z <= self.floor_z
 	}
+
+	pub(crate) fn clear_interpolation(&mut self) {
+		self.prev_pos = self.pos;
+	}
 }
 
 impl Think for Mobj {
