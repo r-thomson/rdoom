@@ -3,6 +3,7 @@ use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 use std::mem;
 use std::num::NonZeroU32;
+use std::ops::{Index, IndexMut};
 
 /// A generational arena that stores values in a contiguous array. Values are
 /// referenced via `Key`, which is returned on insert. Free slots are safely
@@ -131,6 +132,28 @@ impl<T> Arena<T> {
 		slot.generation = slot.generation.checked_add(1).unwrap_or(NonZeroU32::MIN);
 		self.free_head_index = Some(key.index);
 		Some(value)
+	}
+}
+
+impl<T> Index<Key<T>> for Arena<T> {
+	type Output = T;
+
+	#[track_caller]
+	fn index(&self, key: Key<T>) -> &T {
+		match self.get(key) {
+			Some(value) => value,
+			None => panic!("Arena does not contain {key:?}"),
+		}
+	}
+}
+
+impl<T> IndexMut<Key<T>> for Arena<T> {
+	#[track_caller]
+	fn index_mut(&mut self, key: Key<T>) -> &mut T {
+		match self.get_mut(key) {
+			Some(value) => value,
+			None => panic!("Arena does not contain {key:?}"),
+		}
 	}
 }
 
@@ -264,6 +287,34 @@ mod tests {
 		let mut values: Vec<i32> = arena.values_mut().map(|value| *value).collect();
 		values.sort();
 		assert_eq!(values, [2, 3]);
+	}
+
+	#[test]
+	fn index_live_key() {
+		let mut arena = Arena::new();
+		let a = arena.insert(1);
+
+		assert_eq!(arena[a], 1);
+		arena[a] = 2;
+		assert_eq!(arena[a], 2);
+	}
+
+	#[test]
+	#[should_panic]
+	fn index_removed_key_panics() {
+		let mut arena = Arena::new();
+		let a = arena.insert(1);
+		arena.remove(a);
+		let _ = arena[a];
+	}
+
+	#[test]
+	#[should_panic]
+	fn index_mut_removed_key_panics() {
+		let mut arena = Arena::new();
+		let a = arena.insert(1);
+		arena.remove(a);
+		arena[a] = 2;
 	}
 
 	#[test]
