@@ -1,12 +1,17 @@
 use crate::itertools::IteratorExt;
+use crate::vector::{Float, Vector2};
 use glam::DVec2;
+
+pub type DLine = Line<DVec2>;
+pub type DSegment = Segment<DVec2>;
+pub type DRect = Rect<DVec2>;
 
 /// An infinite line with a direction. Its front is the side its normal points
 /// to, which is to the right of its direction.
 #[derive(Debug, Clone, Copy)]
-pub struct DLine {
-	origin: DVec2,
-	normal: DVec2,
+pub struct Line<V: Vector2> {
+	origin: V,
+	normal: V,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,35 +21,35 @@ pub enum LineSide {
 	On,
 }
 
-impl DLine {
+impl<V: Vector2> Line<V> {
 	/// Returns the line from `a` toward `b`. Its front is to the right, seen
 	/// looking from `a` to `b`.
 	///
 	/// `a` and `b` must be different points.
-	pub fn through(a: DVec2, b: DVec2) -> Self {
+	pub fn through(a: V, b: V) -> Self {
 		debug_assert_ne!(a, b, "a line needs two different points");
-		DLine { origin: a, normal: (a - b).perp().normalize() }
+		Line { origin: a, normal: (a - b).perp().normalize() }
 	}
 
 	/// Returns the unit vector pointing to the line's front.
-	pub fn normal(self) -> DVec2 {
+	pub fn normal(self) -> V {
 		self.normal
 	}
 
 	/// Returns the unit vector the line runs along.
-	pub fn dir(self) -> DVec2 {
+	pub fn dir(self) -> V {
 		self.normal.perp()
 	}
 
 	/// Returns the signed distance from the line to `p`: positive in front,
 	/// negative behind.
-	pub fn distance(self, p: DVec2) -> f64 {
+	pub fn distance(self, p: V) -> V::Scalar {
 		(p - self.origin).dot(self.normal)
 	}
 
 	/// Returns the same line running the other way, so its front and back swap.
 	pub fn reversed(self) -> Self {
-		DLine { origin: self.origin, normal: -self.normal }
+		Line { origin: self.origin, normal: -self.normal }
 	}
 
 	/// Returns which side of the line `p` is on. Points within `eps` are
@@ -59,7 +64,7 @@ impl DLine {
 	/// assert_eq!(line.side_of(DVec2::new(-1.0, 5.0), 0.01), LineSide::Back);
 	/// assert_eq!(line.side_of(DVec2::new(0.001, 5.0), 0.01), LineSide::On);
 	/// ```
-	pub fn side_of(self, p: DVec2, eps: f64) -> LineSide {
+	pub fn side_of(self, p: V, eps: V::Scalar) -> LineSide {
 		let distance = self.distance(p);
 		if distance > eps {
 			LineSide::Front
@@ -73,32 +78,32 @@ impl DLine {
 
 /// A finite line segment from `start` to `end`.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DSegment {
-	pub start: DVec2,
-	pub end: DVec2,
+pub struct Segment<V: Vector2> {
+	pub start: V,
+	pub end: V,
 }
 
-impl DSegment {
-	pub fn length(self) -> f64 {
+impl<V: Vector2> Segment<V> {
+	pub fn length(self) -> V::Scalar {
 		self.start.distance(self.end)
 	}
 
 	/// Returns the infinite line through the segment, running from `start` to `end`.
 	///
 	/// The segment must have nonzero length.
-	pub fn line(self) -> DLine {
-		DLine::through(self.start, self.end)
+	pub fn line(self) -> Line<V> {
+		Line::through(self.start, self.end)
 	}
 
 	/// Returns the point `t` of the way from `start` (0) to `end` (1).
-	pub fn point_at(self, t: f64) -> DVec2 {
+	pub fn point_at(self, t: V::Scalar) -> V {
 		self.start.lerp(self.end, t)
 	}
 
 	/// Returns the segment from `start` to `point_at(t)`, and from that point to `end`.
-	pub fn split_at(self, t: f64) -> (DSegment, DSegment) {
+	pub fn split_at(self, t: V::Scalar) -> (Self, Self) {
 		let mid = self.point_at(t);
-		(DSegment { start: self.start, end: mid }, DSegment { start: mid, end: self.end })
+		(Segment { start: self.start, end: mid }, Segment { start: mid, end: self.end })
 	}
 
 	/// Returns the length of `p`'s projection onto the segment. Negative values are before
@@ -113,7 +118,7 @@ impl DSegment {
 	/// assert_eq!(segment.along(DVec2::new(3.0, -2.0)), 2.0);
 	/// assert_eq!(segment.along(DVec2::new(0.0, 7.0)), -1.0);
 	/// ```
-	pub fn along(self, p: DVec2) -> f64 {
+	pub fn along(self, p: V) -> V::Scalar {
 		let span = self.end - self.start;
 		(p - self.start).dot(span) / span.length()
 	}
@@ -121,7 +126,7 @@ impl DSegment {
 	/// Returns whether `p` lies on the open segment, strictly between its ends.
 	///
 	/// Points within `eps` of the segment, and not its ends, count as on it.
-	pub fn open_contains(self, p: DVec2, eps: f64) -> bool {
+	pub fn open_contains(self, p: V, eps: V::Scalar) -> bool {
 		let span = self.end - self.start;
 		let length = span.length();
 		let offset = p - self.start;
@@ -135,13 +140,13 @@ impl DSegment {
 /// An axis-aligned rectangle, from its lowest corner `min` to its highest
 /// corner `max`.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DRect {
-	pub min: DVec2,
-	pub max: DVec2,
+pub struct Rect<V: Vector2> {
+	pub min: V,
+	pub max: V,
 }
 
-impl DRect {
-	pub const ZERO: Self = DRect { min: DVec2::ZERO, max: DVec2::ZERO };
+impl<V: Vector2> Rect<V> {
+	pub const ZERO: Self = Rect { min: V::ZERO, max: V::ZERO };
 
 	/// Returns the smallest rectangle containing every point in `points`, or
 	/// `None` if there are none.
@@ -153,21 +158,21 @@ impl DRect {
 	/// let bounds = DRect::bounding_box(points).unwrap();
 	/// assert_eq!(bounds, DRect { min: DVec2::new(-2.0, -1.0), max: DVec2::new(3.0, 4.0) });
 	/// ```
-	pub fn bounding_box(points: impl IntoIterator<Item = DVec2>) -> Option<Self> {
+	pub fn bounding_box(points: impl IntoIterator<Item = V>) -> Option<Self> {
 		let mut points = points.into_iter();
 		let first = points.next()?;
 		let (min, max) = points.fold((first, first), |(min, max), p| (min.min(p), max.max(p)));
-		Some(DRect { min, max })
+		Some(Rect { min, max })
 	}
 
 	/// Returns this rectangle grown by `margin` on every side.
-	pub fn expand(self, margin: f64) -> Self {
-		DRect { min: self.min - margin, max: self.max + margin }
+	pub fn expand(self, margin: V::Scalar) -> Self {
+		Rect { min: self.min - margin, max: self.max + margin }
 	}
 
 	/// Returns the rectangle's corners, counterclockwise from `min`.
-	pub fn corners(self) -> [DVec2; 4] {
-		[self.min, DVec2::new(self.max.x, self.min.y), self.max, DVec2::new(self.min.x, self.max.y)]
+	pub fn corners(self) -> [V; 4] {
+		[self.min, V::new(self.max.x(), self.min.y()), self.max, V::new(self.min.x(), self.max.y())]
 	}
 }
 
@@ -175,9 +180,9 @@ impl DRect {
 ///
 /// Points within `eps` of the line count as on it. Adjacent points within `eps`
 /// of each other are combined, so the result can have less than three corners.
-pub fn clip_convex(polygon: &[DVec2], line: DLine, eps: f64) -> Vec<DVec2> {
-	let mut clipped: Vec<DVec2> = Vec::with_capacity(polygon.len() + 1);
-	let mut push = |p: DVec2| {
+pub fn clip_convex<V: Vector2>(polygon: &[V], line: Line<V>, eps: V::Scalar) -> Vec<V> {
+	let mut clipped: Vec<V> = Vec::with_capacity(polygon.len() + 1);
+	let mut push = |p: V| {
 		if clipped.last().is_none_or(|&last| last.distance(p) > eps) {
 			clipped.push(p);
 		}
@@ -212,8 +217,9 @@ pub fn clip_convex(polygon: &[DVec2], line: DLine, eps: f64) -> Vec<DVec2> {
 /// triangle.reverse();
 /// assert_eq!(poly_area(&triangle), -6.0);
 /// ```
-pub fn poly_area(polygon: &[DVec2]) -> f64 {
-	polygon.iter().copied().circular_pairwise().map(|(a, b)| a.perp_dot(b)).sum::<f64>() / 2.0
+pub fn poly_area<V: Vector2>(polygon: &[V]) -> V::Scalar {
+	polygon.iter().copied().circular_pairwise().map(|(a, b)| a.perp_dot(b)).sum::<V::Scalar>()
+		/ V::Scalar::from(2.0)
 }
 
 #[cfg(test)]

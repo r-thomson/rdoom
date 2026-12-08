@@ -1852,6 +1852,7 @@ name = "utils"
 version = "0.1.0"
 dependencies = [
  "glam",
+ "num-traits",
 ]
 
 [[package]]
