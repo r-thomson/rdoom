@@ -1,6 +1,6 @@
 use crate::itertools::IteratorExt;
 use crate::vector::{Float, Vector2};
-use glam::DVec2;
+use glam::{DVec2, Vec3};
 
 pub type DLine = Line<DVec2>;
 pub type DSegment = Segment<DVec2>;
@@ -26,6 +26,7 @@ impl<V: Vector2> Line<V> {
 	/// looking from `a` to `b`.
 	///
 	/// `a` and `b` must be different points.
+	#[track_caller]
 	pub fn through(a: V, b: V) -> Self {
 		debug_assert_ne!(a, b, "a line needs two different points");
 		Line { origin: a, normal: (a - b).perp().normalize() }
@@ -135,6 +136,36 @@ impl<V: Vector2> Segment<V> {
 		let across = offset.perp_dot(span).abs() / length;
 		across <= eps && along > eps && along < length - eps
 	}
+
+	/// Returns how far along this segment, from `start` (0) to `end` (1), it
+	/// crosses `other`.
+	///
+	/// Segments that never cross or are parallel return `None`.
+	///
+	/// ```
+	/// # use glam::Vec2;
+	/// # use utils::geometry::Segment;
+	/// let a = Segment { start: Vec2::ZERO, end: Vec2::new(4.0, 0.0) };
+	/// let b = Segment { start: Vec2::new(1.0, -1.0), end: Vec2::new(1.0, 1.0) };
+	/// assert_eq!(a.crossing(b), Some(0.25));
+	/// ```
+	pub fn crossing(self, other: Self) -> Option<V::Scalar> {
+		let zero = V::Scalar::from(0.0);
+		let one = V::Scalar::from(1.0);
+
+		let span = self.end - self.start;
+		let other_span = other.end - other.start;
+		let cross = span.perp_dot(other_span);
+		if cross == zero {
+			return None; // Parallel lines
+		}
+
+		let offset = other.start - self.start;
+		// How far the crossing point is along each span; start=0, end=1
+		let t = offset.perp_dot(other_span) / cross;
+		let s = offset.perp_dot(span) / cross;
+		(zero <= t && t <= one && zero <= s && s <= one).then_some(t)
+	}
 }
 
 /// An axis-aligned rectangle, from its lowest corner `min` to its highest
@@ -222,6 +253,115 @@ pub fn poly_area<V: Vector2>(polygon: &[V]) -> V::Scalar {
 		/ V::Scalar::from(2.0)
 }
 
+/// An infinite plane in 3D space. Its front is the side its normal points to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Plane {
+	/// The unit vector pointing to the plane's front.
+	normal: Vec3,
+	/// The signed distance of the plane from the origin, along its normal.
+	offset: f32,
+}
+
+impl Plane {
+	/// Returns the plane facing `normal`, `offset` from the origin along it.
+	///
+	/// `normal` must be a unit vector.
+	#[track_caller]
+	pub fn new(normal: Vec3, offset: f32) -> Self {
+		debug_assert!(
+			normal.is_normalized(),
+			"a plane's normal must be a unit vector, not {normal}"
+		);
+		Plane { normal, offset }
+	}
+
+	/// Returns the unit vector pointing to the plane's front.
+	pub fn normal(self) -> Vec3 {
+		self.normal
+	}
+
+	/// Returns the signed distance of the plane from the origin, along its normal.
+	pub fn offset(self) -> f32 {
+		self.offset
+	}
+
+	/// Returns the signed distance from the plane to `p`: positive in front,
+	/// negative behind.
+	pub fn distance(self, p: Vec3) -> f32 {
+		p.dot(self.normal) - self.offset
+	}
+}
+
+/// The space strictly between two parallel planes.
+///
+/// The intersection of multiple slabs can be used to represent a convex region.
+/// For example, an axis-aligned box is three slabs, one along each axis.
+///
+/// A slab where `max <= min` is empty.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Slab {
+	/// The unit normal shared by both planes.
+	axis: Vec3,
+	/// The signed distance of the lower plane from the origin, along `axis`.
+	min: f32,
+	/// The signed distance of the upper plane from the origin, along `axis`.
+	max: f32,
+}
+
+impl Slab {
+	/// Returns the slab along `axis` whose planes are `min` and `max` from the
+	/// origin along it.
+	///
+	/// `axis` must be a unit vector.
+	#[track_caller]
+	pub fn new(axis: Vec3, min: f32, max: f32) -> Self {
+		debug_assert!(axis.is_normalized(), "a slab's axis must be a unit vector, not {axis}");
+		Slab { axis, min, max }
+	}
+
+	/// Returns the slab along `axis` that spans from `a` to `b`.
+	///
+	/// `axis` must be a unit vector.
+	#[track_caller]
+	pub fn between(axis: Vec3, a: Vec3, b: Vec3) -> Self {
+		let (a, b) = (a.dot(axis), b.dot(axis));
+		Slab::new(axis, a.min(b), a.max(b))
+	}
+
+	/// Returns the unit normal shared by both planes.
+	pub fn axis(self) -> Vec3 {
+		self.axis
+	}
+
+	/// Returns the signed distance of the lower plane from the origin, along
+	/// the axis.
+	pub fn min(self) -> f32 {
+		self.min
+	}
+
+	/// Returns the signed distance of the upper plane from the origin, along
+	/// the axis.
+	pub fn max(self) -> f32 {
+		self.max
+	}
+
+	/// Returns this slab grown by `margin` on both sides.
+	pub fn expanded(self, margin: f32) -> Self {
+		Slab { min: self.min - margin, max: self.max + margin, ..self }
+	}
+
+	/// Returns whether `p` is strictly between the slab's planes.
+	pub fn contains(self, p: Vec3) -> bool {
+		let d = p.dot(self.axis);
+		self.min < d && d < self.max
+	}
+
+	/// Returns the slab's lower and upper planes, both facing outward.
+	pub fn faces(self) -> [Plane; 2] {
+		[Plane::new(-self.axis, -self.min), Plane::new(self.axis, self.max)]
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -290,6 +430,16 @@ mod tests {
 	}
 
 	#[test]
+	fn segments_cross_only_within_both() {
+		let path = |x: f64, y: f64| DSegment { start: DVec2::ZERO, end: DVec2::new(x, y) };
+		let wall = DSegment { start: DVec2::new(10.0, -10.0), end: DVec2::new(10.0, 10.0) };
+		assert_eq!(path(40.0, 0.0).crossing(wall), Some(0.25));
+		assert_eq!(path(5.0, 0.0).crossing(wall), None);
+		assert_eq!(path(40.0, 80.0).crossing(wall), None);
+		assert_eq!(path(0.0, 40.0).crossing(wall), None);
+	}
+
+	#[test]
 	fn no_points_have_no_bounding_box() {
 		assert_eq!(DRect::bounding_box([]), None);
 	}
@@ -335,5 +485,23 @@ mod tests {
 	fn clip_away_everything() {
 		let line = DLine::through(DVec2::new(2.0, 0.0), DVec2::new(2.0, 1.0));
 		assert_eq!(clip_convex(&unit_square(), line, EPS).len(), 0);
+	}
+
+	#[test]
+	fn contains_only_points_strictly_between_the_planes() {
+		let slab = Slab::new(Vec3::X, -1.0, 2.0);
+		assert!(slab.contains(Vec3::new(1.5, 100.0, -100.0)));
+		assert!(!slab.contains(Vec3::new(2.0, 0.0, 0.0)));
+		assert!(!slab.contains(Vec3::new(-1.0, 0.0, 0.0)));
+		assert!(!slab.contains(Vec3::new(-3.0, 0.0, 0.0)));
+	}
+
+	#[test]
+	fn faces_point_out() {
+		let [lower, upper] = Slab::new(Vec3::X, -1.0, 2.0).faces();
+		assert_eq!(lower.distance(Vec3::new(-3.0, 5.0, 5.0)), 2.0);
+		assert_eq!(upper.distance(Vec3::new(5.0, 5.0, 5.0)), 3.0);
+		assert_eq!(lower.distance(Vec3::ZERO), -1.0);
+		assert_eq!(upper.distance(Vec3::ZERO), -2.0);
 	}
 }
