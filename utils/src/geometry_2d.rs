@@ -1,6 +1,6 @@
 use crate::itertools::IteratorExt;
 use crate::vector::{Float, Vector2};
-use glam::{DVec2, Vec3};
+use glam::DVec2;
 
 pub type DLine = Line<DVec2>;
 pub type DSegment = Segment<DVec2>;
@@ -58,7 +58,7 @@ impl<V: Vector2> Line<V> {
 	///
 	/// ```
 	/// # use glam::DVec2;
-	/// # use utils::geometry::{DLine, LineSide};
+	/// # use utils::geometry_2d::{DLine, LineSide};
 	/// // Pointing north, so the front faces east
 	/// let line = DLine::through(DVec2::ZERO, DVec2::Y);
 	/// assert_eq!(line.side_of(DVec2::new(1.0, 5.0), 0.01), LineSide::Front);
@@ -114,7 +114,7 @@ impl<V: Vector2> Segment<V> {
 	///
 	/// ```
 	/// # use glam::DVec2;
-	/// # use utils::geometry::DSegment;
+	/// # use utils::geometry_2d::DSegment;
 	/// let segment = DSegment { start: DVec2::new(1.0, 0.0), end: DVec2::new(5.0, 0.0) };
 	/// assert_eq!(segment.along(DVec2::new(3.0, -2.0)), 2.0);
 	/// assert_eq!(segment.along(DVec2::new(0.0, 7.0)), -1.0);
@@ -144,7 +144,7 @@ impl<V: Vector2> Segment<V> {
 	///
 	/// ```
 	/// # use glam::Vec2;
-	/// # use utils::geometry::Segment;
+	/// # use utils::geometry_2d::Segment;
 	/// let a = Segment { start: Vec2::ZERO, end: Vec2::new(4.0, 0.0) };
 	/// let b = Segment { start: Vec2::new(1.0, -1.0), end: Vec2::new(1.0, 1.0) };
 	/// assert_eq!(a.crossing(b), Some(0.25));
@@ -184,7 +184,7 @@ impl<V: Vector2> Rect<V> {
 	///
 	/// ```
 	/// # use glam::DVec2;
-	/// # use utils::geometry::DRect;
+	/// # use utils::geometry_2d::DRect;
 	/// let points = [DVec2::new(3.0, -1.0), DVec2::new(-2.0, 4.0), DVec2::new(0.0, 0.0)];
 	/// let bounds = DRect::bounding_box(points).unwrap();
 	/// assert_eq!(bounds, DRect { min: DVec2::new(-2.0, -1.0), max: DVec2::new(3.0, 4.0) });
@@ -242,7 +242,7 @@ pub fn clip_convex<V: Vector2>(polygon: &[V], line: Line<V>, eps: V::Scalar) -> 
 ///
 /// ```
 /// # use glam::DVec2;
-/// # use utils::geometry::poly_area;
+/// # use utils::geometry_2d::poly_area;
 /// let mut triangle = [DVec2::new(0.0, 0.0), DVec2::new(4.0, 0.0), DVec2::new(0.0, 3.0)];
 /// assert_eq!(poly_area(&triangle), 6.0);
 /// triangle.reverse();
@@ -251,115 +251,6 @@ pub fn clip_convex<V: Vector2>(polygon: &[V], line: Line<V>, eps: V::Scalar) -> 
 pub fn poly_area<V: Vector2>(polygon: &[V]) -> V::Scalar {
 	polygon.iter().copied().circular_pairwise().map(|(a, b)| a.perp_dot(b)).sum::<V::Scalar>()
 		/ V::Scalar::from(2.0)
-}
-
-/// An infinite plane in 3D space. Its front is the side its normal points to.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Plane {
-	/// The unit vector pointing to the plane's front.
-	normal: Vec3,
-	/// The signed distance of the plane from the origin, along its normal.
-	offset: f32,
-}
-
-impl Plane {
-	/// Returns the plane facing `normal`, `offset` from the origin along it.
-	///
-	/// `normal` must be a unit vector.
-	#[track_caller]
-	pub fn new(normal: Vec3, offset: f32) -> Self {
-		debug_assert!(
-			normal.is_normalized(),
-			"a plane's normal must be a unit vector, not {normal}"
-		);
-		Plane { normal, offset }
-	}
-
-	/// Returns the unit vector pointing to the plane's front.
-	pub fn normal(self) -> Vec3 {
-		self.normal
-	}
-
-	/// Returns the signed distance of the plane from the origin, along its normal.
-	pub fn offset(self) -> f32 {
-		self.offset
-	}
-
-	/// Returns the signed distance from the plane to `p`: positive in front,
-	/// negative behind.
-	pub fn distance(self, p: Vec3) -> f32 {
-		p.dot(self.normal) - self.offset
-	}
-}
-
-/// The space strictly between two parallel planes.
-///
-/// The intersection of multiple slabs can be used to represent a convex region.
-/// For example, an axis-aligned box is three slabs, one along each axis.
-///
-/// A slab where `max <= min` is empty.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Slab {
-	/// The unit normal shared by both planes.
-	axis: Vec3,
-	/// The signed distance of the lower plane from the origin, along `axis`.
-	min: f32,
-	/// The signed distance of the upper plane from the origin, along `axis`.
-	max: f32,
-}
-
-impl Slab {
-	/// Returns the slab along `axis` whose planes are `min` and `max` from the
-	/// origin along it.
-	///
-	/// `axis` must be a unit vector.
-	#[track_caller]
-	pub fn new(axis: Vec3, min: f32, max: f32) -> Self {
-		debug_assert!(axis.is_normalized(), "a slab's axis must be a unit vector, not {axis}");
-		Slab { axis, min, max }
-	}
-
-	/// Returns the slab along `axis` that spans from `a` to `b`.
-	///
-	/// `axis` must be a unit vector.
-	#[track_caller]
-	pub fn between(axis: Vec3, a: Vec3, b: Vec3) -> Self {
-		let (a, b) = (a.dot(axis), b.dot(axis));
-		Slab::new(axis, a.min(b), a.max(b))
-	}
-
-	/// Returns the unit normal shared by both planes.
-	pub fn axis(self) -> Vec3 {
-		self.axis
-	}
-
-	/// Returns the signed distance of the lower plane from the origin, along
-	/// the axis.
-	pub fn min(self) -> f32 {
-		self.min
-	}
-
-	/// Returns the signed distance of the upper plane from the origin, along
-	/// the axis.
-	pub fn max(self) -> f32 {
-		self.max
-	}
-
-	/// Returns this slab grown by `margin` on both sides.
-	pub fn expanded(self, margin: f32) -> Self {
-		Slab { min: self.min - margin, max: self.max + margin, ..self }
-	}
-
-	/// Returns whether `p` is strictly between the slab's planes.
-	pub fn contains(self, p: Vec3) -> bool {
-		let d = p.dot(self.axis);
-		self.min < d && d < self.max
-	}
-
-	/// Returns the slab's lower and upper planes, both facing outward.
-	pub fn faces(self) -> [Plane; 2] {
-		[Plane::new(-self.axis, -self.min), Plane::new(self.axis, self.max)]
-	}
 }
 
 #[cfg(test)]
@@ -485,23 +376,5 @@ mod tests {
 	fn clip_away_everything() {
 		let line = DLine::through(DVec2::new(2.0, 0.0), DVec2::new(2.0, 1.0));
 		assert_eq!(clip_convex(&unit_square(), line, EPS).len(), 0);
-	}
-
-	#[test]
-	fn contains_only_points_strictly_between_the_planes() {
-		let slab = Slab::new(Vec3::X, -1.0, 2.0);
-		assert!(slab.contains(Vec3::new(1.5, 100.0, -100.0)));
-		assert!(!slab.contains(Vec3::new(2.0, 0.0, 0.0)));
-		assert!(!slab.contains(Vec3::new(-1.0, 0.0, 0.0)));
-		assert!(!slab.contains(Vec3::new(-3.0, 0.0, 0.0)));
-	}
-
-	#[test]
-	fn faces_point_out() {
-		let [lower, upper] = Slab::new(Vec3::X, -1.0, 2.0).faces();
-		assert_eq!(lower.distance(Vec3::new(-3.0, 5.0, 5.0)), 2.0);
-		assert_eq!(upper.distance(Vec3::new(5.0, 5.0, 5.0)), 3.0);
-		assert_eq!(lower.distance(Vec3::ZERO), -1.0);
-		assert_eq!(upper.distance(Vec3::ZERO), -2.0);
 	}
 }

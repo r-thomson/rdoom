@@ -6,7 +6,7 @@ use crate::level::{
 };
 use glam::DVec2;
 use std::collections::HashSet;
-use utils::geometry;
+use utils::geometry_2d;
 
 /// How far the outermost leaves' starting cell extends past the map.
 const MARGIN: f64 = 64.0;
@@ -25,7 +25,7 @@ pub(super) struct Leaf {
 /// A piece of one side of a line. Its sector is to its right.
 #[derive(Debug, Clone)]
 pub(super) struct Seg {
-	pub(super) segment: geometry::DSegment,
+	pub(super) segment: geometry_2d::DSegment,
 	pub(super) line: LineId,
 	pub(super) sector: SectorId,
 }
@@ -56,10 +56,10 @@ fn initial_segs(vertices: &[Vertex], lines: &[Line], sides: &[Side]) -> Vec<Seg>
 			continue;
 		}
 
-		let segment = geometry::DSegment { start: v1, end: v2 };
+		let segment = geometry_2d::DSegment { start: v1, end: v2 };
 		segs.push(Seg { segment, line: line_id, sector: front });
 		if let Some(back) = back {
-			let segment = geometry::DSegment { start: v2, end: v1 };
+			let segment = geometry_2d::DSegment { start: v2, end: v1 };
 			segs.push(Seg { segment, line: line_id, sector: back });
 		}
 	}
@@ -69,7 +69,7 @@ fn initial_segs(vertices: &[Vertex], lines: &[Line], sides: &[Side]) -> Vec<Seg>
 /// Returns a counterclockwise rectangle around every vertex, with a margin.
 fn bounding_cell(vertices: &[Vertex]) -> Vec<DVec2> {
 	let points = vertices.iter().map(|vertex| vertex.pos.as_dvec2());
-	let bounds = geometry::DRect::bounding_box(points).unwrap_or(geometry::DRect::ZERO);
+	let bounds = geometry_2d::DRect::bounding_box(points).unwrap_or(geometry_2d::DRect::ZERO);
 	bounds.expand(MARGIN).corners().into()
 }
 
@@ -87,7 +87,7 @@ impl BspBuilder<'_> {
 		let Some(line) = self.choose_partition(&segs) else {
 			// The leaf's polygon is the cell cut down to its segs' side of each
 			let polygon = segs.iter().fold(cell, |polygon, seg| {
-				geometry::clip_convex(&polygon, seg.segment.line(), EPSILON)
+				geometry_2d::clip_convex(&polygon, seg.segment.line(), EPSILON)
 			});
 			self.leaves.push(Leaf { polygon, segs });
 			return BspChild::Subsector(SubsectorId::new(self.leaves.len() - 1));
@@ -95,8 +95,9 @@ impl BspBuilder<'_> {
 
 		let plane = self.line_plane(line);
 		let (front_segs, back_segs) = split_segs(segs, plane);
-		let front = self.build(front_segs, geometry::clip_convex(&cell, plane, EPSILON));
-		let back = self.build(back_segs, geometry::clip_convex(&cell, plane.reversed(), EPSILON));
+		let front = self.build(front_segs, geometry_2d::clip_convex(&cell, plane, EPSILON));
+		let back =
+			self.build(back_segs, geometry_2d::clip_convex(&cell, plane.reversed(), EPSILON));
 
 		// Map vertices are whole numbers, so the partition is exact in f32
 		let line = &self.lines[line];
@@ -107,9 +108,9 @@ impl BspBuilder<'_> {
 	}
 
 	/// Returns the half-plane in front of `line`.
-	fn line_plane(&self, line: LineId) -> geometry::DLine {
+	fn line_plane(&self, line: LineId) -> geometry_2d::DLine {
 		let line = &self.lines[line];
-		geometry::DLine::through(
+		geometry_2d::DLine::through(
 			self.vertices[line.v1].pos.as_dvec2(),
 			self.vertices[line.v2].pos.as_dvec2(),
 		)
@@ -155,7 +156,7 @@ impl BspBuilder<'_> {
 fn is_convex(segs: &[Seg]) -> bool {
 	segs.iter().all(|a| {
 		let plane = a.segment.line();
-		let behind = |p| plane.side_of(p, EPSILON) == geometry::LineSide::Back;
+		let behind = |p| plane.side_of(p, EPSILON) == geometry_2d::LineSide::Back;
 		segs.iter().all(|b| !behind(b.segment.start) && !behind(b.segment.end))
 	})
 }
@@ -170,9 +171,9 @@ enum Placement {
 
 /// Returns where `seg` lies relative to `plane`. Ends within `EPSILON` of the
 /// line count as on it.
-fn place(seg: &Seg, plane: geometry::DLine) -> Placement {
-	use geometry::LineSide::{Back, Front, On};
-	let geometry::DSegment { start, end } = seg.segment;
+fn place(seg: &Seg, plane: geometry_2d::DLine) -> Placement {
+	use geometry_2d::LineSide::{Back, Front, On};
+	let geometry_2d::DSegment { start, end } = seg.segment;
 	match (plane.side_of(start, EPSILON), plane.side_of(end, EPSILON)) {
 		// On the partition: its sector is in front if it faces the same way
 		(On, On) if (end - start).dot(plane.dir()) > 0.0 => Placement::Front,
@@ -188,7 +189,7 @@ fn place(seg: &Seg, plane: geometry::DLine) -> Placement {
 
 /// Sorts `segs` to the front and back of `plane`, splitting those that cross
 /// it.
-fn split_segs(segs: Vec<Seg>, plane: geometry::DLine) -> (Vec<Seg>, Vec<Seg>) {
+fn split_segs(segs: Vec<Seg>, plane: geometry_2d::DLine) -> (Vec<Seg>, Vec<Seg>) {
 	let mut front = Vec::new();
 	let mut back = Vec::new();
 	for seg in segs {
@@ -219,12 +220,12 @@ mod tests {
 	#[test]
 	fn split_seg_goes_to_both_sides() {
 		let segment =
-			geometry::DSegment { start: DVec2::new(0.0, 32.0), end: DVec2::new(64.0, 32.0) };
+			geometry_2d::DSegment { start: DVec2::new(0.0, 32.0), end: DVec2::new(64.0, 32.0) };
 		let seg = Seg { segment, line: LineId::new(0), sector: SectorId::new(0) };
-		let plane = geometry::DLine::through(DVec2::new(16.0, 0.0), DVec2::new(16.0, 64.0));
+		let plane = geometry_2d::DLine::through(DVec2::new(16.0, 0.0), DVec2::new(16.0, 64.0));
 		let (front, back) = split_segs(vec![seg], plane);
 
-		let segment = |start: (f64, f64), end: (f64, f64)| geometry::DSegment {
+		let segment = |start: (f64, f64), end: (f64, f64)| geometry_2d::DSegment {
 			start: DVec2::from(start),
 			end: DVec2::from(end),
 		};

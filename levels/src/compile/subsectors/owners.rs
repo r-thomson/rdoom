@@ -6,7 +6,7 @@ use super::partition::{Leaf, Seg};
 use crate::level::{SectorId, Vertex, VertexId};
 use glam::DVec2;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use utils::geometry;
+use utils::geometry_2d;
 use utils::itertools::IteratorExt;
 
 /// Returns each leaf's sector.
@@ -76,8 +76,8 @@ pub(super) fn assign_owners(
 fn covers(seg: &Seg, a: DVec2, b: DVec2) -> bool {
 	let plane = seg.segment.line();
 	let along = seg.segment.along((a + b) / 2.0);
-	plane.side_of(a, EPSILON) == geometry::LineSide::On
-		&& plane.side_of(b, EPSILON) == geometry::LineSide::On
+	plane.side_of(a, EPSILON) == geometry_2d::LineSide::On
+		&& plane.side_of(b, EPSILON) == geometry_2d::LineSide::On
 		&& along >= -EPSILON
 		&& along <= seg.segment.length() + EPSILON
 }
@@ -115,7 +115,7 @@ mod tests {
 
 	fn seg(start: (f64, f64), end: (f64, f64), sector: usize) -> Seg {
 		Seg {
-			segment: geometry::DSegment { start: DVec2::from(start), end: DVec2::from(end) },
+			segment: geometry_2d::DSegment { start: DVec2::from(start), end: DVec2::from(end) },
 			line: LineId::new(0),
 			sector: SectorId::new(sector),
 		}

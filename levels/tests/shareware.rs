@@ -1,7 +1,7 @@
 use glam::{DVec2, Vec2};
 use levels::{CompileWarning, CompiledLevel, Level, compile};
 use std::sync::LazyLock;
-use utils::geometry;
+use utils::geometry_2d;
 use utils::itertools::IteratorExt;
 use wad::{MapData, Wad};
 
@@ -114,14 +114,14 @@ fn every_subsector_is_convex_and_counterclockwise() {
 				let a = polygon[j];
 				let b = polygon[(j + 1) % polygon.len()];
 				let c = polygon[(j + 2) % polygon.len()];
-				let chord = geometry::DLine::through(a, c);
+				let chord = geometry_2d::DLine::through(a, c);
 				assert!(
-					chord.side_of(b, 1e-3) != geometry::LineSide::Back,
+					chord.side_of(b, 1e-3) != geometry_2d::LineSide::Back,
 					"{name}: subsector {i} turns right at {b}"
 				);
 			}
 
-			let area = geometry::poly_area(&polygon);
+			let area = geometry_2d::poly_area(&polygon);
 			assert!(area > 0.0, "{name}: subsector {i} is clockwise");
 		}
 	}
@@ -153,7 +153,7 @@ fn subsectors_have_no_t_junctions() {
 		for (i, subsector) in level.subsectors().iter().enumerate() {
 			let polygon = subsector_to_polygon(level, subsector);
 			for (a, b) in polygon.iter().copied().circular_pairwise() {
-				let edge = geometry::DSegment { start: a, end: b };
+				let edge = geometry_2d::DSegment { start: a, end: b };
 
 				for vertex in level.vertices() {
 					assert!(
@@ -179,7 +179,7 @@ fn subsectors_exactly_cover_each_closed_sector() {
 		let mut covered = vec![0.0; level.sectors().len()];
 		for subsector in level.subsectors() {
 			covered[subsector.sector.index()] +=
-				geometry::poly_area(&subsector_to_polygon(level, subsector));
+				geometry_2d::poly_area(&subsector_to_polygon(level, subsector));
 		}
 
 		// Find the area of each sector directly using the shoelace formula

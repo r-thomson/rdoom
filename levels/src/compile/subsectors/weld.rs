@@ -6,7 +6,7 @@ use super::partition::Leaf;
 use crate::level::{Vertex, VertexId};
 use glam::DVec2;
 use std::collections::HashMap;
-use utils::geometry;
+use utils::geometry_2d;
 use utils::itertools::IteratorExt;
 
 /// Returns each leaf's corners as vertices, welding corners within `EPSILON`
@@ -122,7 +122,7 @@ impl<'a> VerticesByX<'a> {
 	/// of the edge between them, from `a` to `b`, one per position.
 	fn on_edge(&self, a: VertexId, b: VertexId) -> Vec<VertexId> {
 		let (pa, pb) = (self.vertices[a].pos.as_dvec2(), self.vertices[b].pos.as_dvec2());
-		let edge = geometry::DSegment { start: pa, end: pb };
+		let edge = geometry_2d::DSegment { start: pa, end: pb };
 		if edge.length() <= EPSILON {
 			return Vec::new();
 		}
