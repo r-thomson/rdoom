@@ -4,7 +4,7 @@ use crate::mobj_types::MobjType;
 use crate::mover::{Mover, MoverId};
 use crate::player::{MAX_PLAYERS, PLAYER_STARTS, Player};
 use crate::thinker::Thinker;
-use crate::{MobjSnapshot, TicCmd, TicOutput, ViewPosition};
+use crate::{MobjSnapshot, TicCmd, TicOutput, ViewpointSnapshot};
 use glam::Vec2;
 use levels::{Level, LevelState};
 use std::sync::Arc;
@@ -149,10 +149,10 @@ impl World {
 		});
 	}
 
-	fn view_position(&self) -> Option<ViewPosition> {
+	fn view_position(&self) -> Option<ViewpointSnapshot> {
 		// TODO: assumes player 1 is the viewer
 		let player = self.players[0].as_ref()?;
-		Some(ViewPosition::for_mobj(self.mobjs.get(player.mobj?)?))
+		Some(ViewpointSnapshot::for_mobj(self.mobjs.get(player.mobj?)?))
 	}
 
 	fn mobj_snapshots(&self) -> Vec<MobjSnapshot> {

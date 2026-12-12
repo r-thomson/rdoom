@@ -3,7 +3,7 @@ use crate::input::{Input, RADIANS_PER_COUNT};
 use crate::tic_clock::TicClock;
 use glam::{Vec2, Vec3};
 use levels::{Level, LevelState};
-use playsim::{MAX_VIEW_PITCH, MobjSnapshot, TicCmd, ViewPosition, World};
+use playsim::{MAX_VIEW_PITCH, MobjSnapshot, TicCmd, ViewpointSnapshot, World};
 use renderer::{Camera, Prism};
 use std::sync::Arc;
 use std::time::Instant;
@@ -21,7 +21,7 @@ pub struct App {
 	world: World,
 	tic_clock: TicClock,
 	/// Where player 1 saw from as of the latest tic.
-	view: Option<ViewPosition>,
+	view: Option<ViewpointSnapshot>,
 	/// Every mobj but player 1's body, as of the latest tic.
 	mobjs: Vec<MobjSnapshot>,
 	input: Input,

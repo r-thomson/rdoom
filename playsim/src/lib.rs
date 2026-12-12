@@ -10,7 +10,7 @@ mod tic;
 mod world;
 
 pub use player::{MAX_PLAYERS, MAX_VIEW_PITCH};
-pub use tic::{MobjSnapshot, TicCmd, TicOutput, ViewPosition};
+pub use tic::{MobjSnapshot, TicCmd, TicOutput, ViewpointSnapshot};
 pub use world::World;
 
 /// How many tics the simulation should run per second.

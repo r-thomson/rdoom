@@ -20,21 +20,21 @@ pub struct TicCmd {
 /// The result of a single game tic.
 pub struct TicOutput {
 	/// Where the player sees from, or `None` if the player has no body.
-	pub view: Option<ViewPosition>,
+	pub view: Option<ViewpointSnapshot>,
 	/// Every mobj except for the viewing player's body.
 	pub mobjs: Vec<MobjSnapshot>,
 }
 
 /// The location of a player's viewpoint.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ViewPosition {
+pub struct ViewpointSnapshot {
 	pub pos: Vec3,
 	pub prev_pos: Vec3, // For interpolation
 	pub angle: Angle,
 	pub pitch: Angle,
 }
 
-impl ViewPosition {
+impl ViewpointSnapshot {
 	pub(crate) fn for_mobj(mobj: &Mobj) -> Self {
 		let eye = Vec3::Z * VIEW_HEIGHT;
 		Self {
