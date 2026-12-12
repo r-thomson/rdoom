@@ -4,7 +4,7 @@ use crate::mobj_types::MobjType;
 use crate::mover::{Mover, MoverId};
 use crate::player::{MAX_PLAYERS, PLAYER_STARTS, Player};
 use crate::thinker::Thinker;
-use crate::{TicCmd, TicOutput, ViewPosition};
+use crate::{MobjSnapshot, TicCmd, TicOutput, ViewPosition};
 use glam::Vec2;
 use levels::{Level, LevelState};
 use std::sync::Arc;
@@ -132,7 +132,7 @@ impl World {
 
 		self.compact_thinkers();
 
-		TicOutput { view: self.view_position() }
+		TicOutput { view: self.view_position(), mobjs: self.mobj_snapshots() }
 	}
 
 	fn clear_interpolation(&mut self) {
@@ -150,8 +150,19 @@ impl World {
 	}
 
 	fn view_position(&self) -> Option<ViewPosition> {
+		// TODO: assumes player 1 is the viewer
 		let player = self.players[0].as_ref()?;
 		Some(ViewPosition::for_mobj(self.mobjs.get(player.mobj?)?))
+	}
+
+	fn mobj_snapshots(&self) -> Vec<MobjSnapshot> {
+		// TODO: assumes player 1 is the viewer
+		let viewer_id = self.players[0].as_ref().and_then(|player| player.mobj);
+		self.mobjs
+			.iter()
+			.filter(|&(id, _)| Some(id) != viewer_id)
+			.map(|(id, mobj)| MobjSnapshot::for_mobj(id, mobj))
+			.collect()
 	}
 }
 

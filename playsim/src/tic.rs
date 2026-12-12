@@ -1,7 +1,7 @@
 use glam::{Vec2, Vec3};
 use utils::angle::Angle;
 
-use crate::mobj::Mobj;
+use crate::mobj::{Mobj, MobjId};
 use crate::player::VIEW_HEIGHT;
 
 /// The player's resolved intent for one tic.
@@ -21,6 +21,8 @@ pub struct TicCmd {
 pub struct TicOutput {
 	/// Where the player sees from, or `None` if the player has no body.
 	pub view: Option<ViewPosition>,
+	/// Every mobj except for the viewing player's body.
+	pub mobjs: Vec<MobjSnapshot>,
 }
 
 /// The location of a player's viewpoint.
@@ -40,6 +42,30 @@ impl ViewPosition {
 			prev_pos: mobj.prev_pos + eye,
 			angle: mobj.angle,
 			pitch: mobj.pitch,
+		}
+	}
+}
+
+/// A mobj's position and size at the end of a tic.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MobjSnapshot {
+	pub id: MobjId,
+	pub pos: Vec3,
+	pub prev_pos: Vec3, // For interpolation
+	pub angle: Angle,
+	pub radius: f32,
+	pub height: f32,
+}
+
+impl MobjSnapshot {
+	pub(crate) fn for_mobj(id: MobjId, mobj: &Mobj) -> Self {
+		Self {
+			id,
+			pos: mobj.pos,
+			prev_pos: mobj.prev_pos,
+			angle: mobj.angle,
+			radius: mobj.radius,
+			height: mobj.height,
 		}
 	}
 }
