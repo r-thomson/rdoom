@@ -2,6 +2,7 @@
 
 pub mod light;
 pub mod mobj;
+pub mod mobj_types;
 pub mod mover;
 mod player;
 mod thinker;

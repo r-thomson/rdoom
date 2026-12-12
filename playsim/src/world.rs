@@ -1,5 +1,6 @@
 use crate::light::{Light, LightId};
 use crate::mobj::{Mobj, MobjId};
+use crate::mobj_types::MobjType;
 use crate::mover::{Mover, MoverId};
 use crate::player::{MAX_PLAYERS, Player};
 use crate::thinker::Thinker;
@@ -7,10 +8,6 @@ use crate::{TicCmd, TicOutput, ViewPosition};
 use levels::{Level, LevelState};
 use std::sync::Arc;
 use utils::arena::Arena;
-
-// TODO: placeholders until there are mobj definition tables
-const PLAYER_RADIUS: f32 = 16.0;
-const PLAYER_HEIGHT: f32 = 56.0;
 
 pub struct World {
 	pub(crate) level: Arc<Level>,
@@ -63,10 +60,8 @@ impl World {
 			player: Some(slot),
 			pos: pos.extend(floor),
 			angle,
-			radius: PLAYER_RADIUS,
-			height: PLAYER_HEIGHT,
 			floor_z: floor,
-			..Mobj::default()
+			..Mobj::new(MobjType::Player)
 		}))
 	}
 
@@ -190,6 +185,7 @@ mod tests {
 		let id = world.players[0].as_ref().unwrap().mobj.unwrap();
 		let body = world.mobjs.get(id).unwrap();
 
+		assert_eq!(body.kind, MobjType::Player);
 		assert_eq!(body.pos, Vec3::new(0.0, 0.0, 16.0));
 		assert_eq!(body.angle, Angle::from_degrees(90.0));
 		assert_eq!(world.players[1], None);
@@ -216,7 +212,7 @@ mod tests {
 	#[test]
 	fn add_returns_id_of_value() {
 		let mut world = world();
-		let mobj = world.add_mobj(Mobj::default());
+		let mobj = world.add_mobj(Mobj::new(MobjType::Unknown));
 		let mover = world.add_mover(Mover {});
 		let light = world.add_light(Light {});
 
@@ -228,10 +224,10 @@ mod tests {
 	#[test]
 	fn thinkers_are_in_creation_order() {
 		let mut world = world();
-		let a = world.add_mobj(Mobj::default());
+		let a = world.add_mobj(Mobj::new(MobjType::Unknown));
 		let b = world.add_mover(Mover {});
 		let c = world.add_light(Light {});
-		let d = world.add_mobj(Mobj::default());
+		let d = world.add_mobj(Mobj::new(MobjType::Unknown));
 
 		let expected = [Thinker::Mobj(a), Thinker::Mover(b), Thinker::Light(c), Thinker::Mobj(d)];
 		assert_eq!(world.thinkers, expected);
@@ -240,12 +236,12 @@ mod tests {
 	#[test]
 	fn compaction_removes_dead_thinkers_in_order() {
 		let mut world = world();
-		let a = world.add_mobj(Mobj::default());
-		let b = world.add_mobj(Mobj::default());
+		let a = world.add_mobj(Mobj::new(MobjType::Unknown));
+		let b = world.add_mobj(Mobj::new(MobjType::Unknown));
 		let c = world.add_mover(Mover {});
 		let d = world.add_light(Light {});
 		let e = world.add_light(Light {});
-		let f = world.add_mobj(Mobj::default());
+		let f = world.add_mobj(Mobj::new(MobjType::Unknown));
 
 		world.mobjs.remove(b);
 		world.movers.remove(c);
@@ -259,7 +255,7 @@ mod tests {
 	fn mobj_movement_interpolation() {
 		let mut world = world();
 		let start = Vec3::new(0.0, 0.0, 16.0);
-		let id = world.add_mobj(Mobj { pos: start, vel: Vec3::X, ..Mobj::default() });
+		let id = world.add_mobj(Mobj { pos: start, vel: Vec3::X, ..Mobj::new(MobjType::Unknown) });
 		assert_eq!(world.mobjs.get(id).unwrap().prev_pos, start);
 
 		world.tic(&TicCmd::default());

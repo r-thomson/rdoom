@@ -1,3 +1,4 @@
+use crate::mobj_types::MobjType;
 use crate::thinker::Think;
 use crate::world::World;
 use glam::{Vec3, Vec3Swizzles};
@@ -14,9 +15,11 @@ pub(crate) const GRAVITY: f32 = 1.0;
 
 /// A map object: monsters, projectiles, decorations, etc. Called "things" then
 /// they are placed in the map.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 #[allow(dead_code)]
 pub struct Mobj {
+	pub(crate) kind: MobjType,
+
 	/// The slot of the player whose body this is, if any.
 	pub(crate) player: Option<usize>,
 
@@ -34,6 +37,23 @@ pub struct Mobj {
 }
 
 impl Mobj {
+	/// Returns a mobj of type `kind` at the origin.
+	pub(crate) fn new(kind: MobjType) -> Self {
+		let info = kind.info();
+		Mobj {
+			kind,
+			player: None,
+			pos: Vec3::ZERO,
+			prev_pos: Vec3::ZERO,
+			vel: Vec3::ZERO,
+			angle: Angle::ZERO,
+			pitch: Angle::ZERO,
+			radius: info.radius,
+			height: info.height,
+			floor_z: 0.0,
+		}
+	}
+
 	pub(crate) fn on_ground(&self) -> bool {
 		self.pos.z <= self.floor_z
 	}
