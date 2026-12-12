@@ -2,11 +2,13 @@ use crate::light::{Light, LightId};
 use crate::mobj::{Mobj, MobjId};
 use crate::mobj_types::MobjType;
 use crate::mover::{Mover, MoverId};
-use crate::player::{MAX_PLAYERS, Player};
+use crate::player::{MAX_PLAYERS, PLAYER_STARTS, Player};
 use crate::thinker::Thinker;
 use crate::{TicCmd, TicOutput, ViewPosition};
+use glam::Vec2;
 use levels::{Level, LevelState};
 use std::sync::Arc;
+use utils::angle::Angle;
 use utils::arena::Arena;
 
 pub struct World {
@@ -27,7 +29,7 @@ pub struct World {
 impl World {
 	/// Starts `level` from `state`, with no players in the game.
 	pub fn new(level: Arc<Level>, state: LevelState) -> Self {
-		World {
+		let mut world = World {
 			level,
 			state,
 			players: [const { None }; MAX_PLAYERS],
@@ -35,6 +37,21 @@ impl World {
 			mobjs: Arena::new(),
 			movers: Arena::new(),
 			lights: Arena::new(),
+		};
+		world.spawn_things();
+		world
+	}
+
+	/// Spawns a mobj for each of the level's things.
+	fn spawn_things(&mut self) {
+		let level = Arc::clone(&self.level);
+		for thing in level.things() {
+			// TODO: the skill and game mode should come from the game's rules
+			if !thing.normal || thing.multiplayer_only {
+				continue;
+			}
+			let kind = MobjType::from_doomed_num(thing.doomed_num).unwrap_or(MobjType::Unknown);
+			self.spawn_mobj(kind, thing.pos, thing.angle);
 		}
 	}
 
@@ -44,25 +61,37 @@ impl World {
 	pub fn add_player(&mut self, slot: usize) {
 		assert!(self.players[slot].is_none(), "player {slot} is already in the game");
 
-		let mobj = self.spawn_player_body(slot);
+		let mobj = self.spawn_player_bodies(slot).pop();
 		self.players[slot] = Some(Player { mobj });
 	}
 
-	fn spawn_player_body(&mut self, slot: usize) -> Option<MobjId> {
-		// TODO: does not currently support voodoo dolls like vanilla
-		let start_num = slot as u16 + 1; // TODO: use a mobj ID enum
-		let start = self.level.things().iter().rev().find(|thing| thing.doomed_num == start_num)?;
+	/// Spawns a body for player `slot` at each of its start spots, in spawn order,
+	/// and returns the last one.
+	fn spawn_player_bodies(&mut self, slot: usize) -> Vec<MobjId> {
+		let start_kind = PLAYER_STARTS[slot];
+		let start_spots: Vec<_> = self
+			.thinkers
+			.iter()
+			.filter_map(|thinker| match *thinker {
+				Thinker::Mobj(id) => self.mobjs.get(id).filter(|mobj| mobj.kind == start_kind),
+				_ => None,
+			})
+			.map(|start| (start.pos, start.angle))
+			.collect();
 
-		let (pos, angle) = (start.pos, start.angle);
+		start_spots
+			.into_iter()
+			.map(|(pos, angle)| {
+				let id = self.spawn_mobj(MobjType::Player, pos.truncate(), angle);
+				self.mobjs[id].player = Some(slot);
+				id
+			})
+			.collect()
+	}
+
+	pub(crate) fn spawn_mobj(&mut self, kind: MobjType, pos: Vec2, angle: Angle) -> MobjId {
 		let floor = self.state.sectors[self.level.sector_near(pos)].floor_height;
-
-		Some(self.add_mobj(Mobj {
-			player: Some(slot),
-			pos: pos.extend(floor),
-			angle,
-			floor_z: floor,
-			..Mobj::new(MobjType::Player)
-		}))
+		self.add_mobj(Mobj { pos: pos.extend(floor), angle, floor_z: floor, ..Mobj::new(kind) })
 	}
 
 	pub(crate) fn add_mobj(&mut self, mut mobj: Mobj) -> MobjId {
@@ -138,7 +167,13 @@ mod tests {
 	/// A world with one 256 × 256 room, containing only a player 1 start.
 	fn world() -> World {
 		let map = MapData {
-			things: vec![things::Thing { x_pos: 0, y_pos: 0, angle: 90, doomed_num: 1, flags: 0 }],
+			things: vec![things::Thing {
+				x_pos: 0,
+				y_pos: 0,
+				angle: 90,
+				doomed_num: 1,
+				flags: things::EASY | things::NORMAL | things::HARD,
+			}],
 			linedefs: (0..4)
 				.map(|i| linedefs::Linedef {
 					vertex_1: i,
@@ -189,7 +224,6 @@ mod tests {
 		assert_eq!(body.pos, Vec3::new(0.0, 0.0, 16.0));
 		assert_eq!(body.angle, Angle::from_degrees(90.0));
 		assert_eq!(world.players[1], None);
-		assert_eq!(world.thinkers.len(), 1);
 	}
 
 	#[test]
@@ -198,7 +232,25 @@ mod tests {
 		world.add_player(1);
 
 		assert_eq!(world.players[1], Some(Player { mobj: None }));
-		assert_eq!(world.thinkers.len(), 0);
+		assert!(world.mobjs.values().all(|mobj| mobj.kind != MobjType::Player));
+	}
+
+	#[test]
+	fn second_player_start_gets_voodoo_doll() {
+		let mut world = world();
+		world.spawn_mobj(MobjType::Player1Start, Vec2::new(32.0, 0.0), Angle::ZERO);
+		world.add_player(0);
+
+		let body = world.players[0].as_ref().unwrap().mobj.unwrap();
+		assert_eq!(world.mobjs[body].pos, Vec3::new(32.0, 0.0, 16.0));
+
+		let (_, doll) = world
+			.mobjs
+			.iter()
+			.find(|&(id, mobj)| mobj.kind == MobjType::Player && id != body)
+			.unwrap();
+		assert_eq!(doll.pos, Vec3::new(0.0, 0.0, 16.0));
+		assert_eq!(doll.player, Some(0));
 	}
 
 	#[test]
@@ -224,18 +276,21 @@ mod tests {
 	#[test]
 	fn thinkers_are_in_creation_order() {
 		let mut world = world();
+		let start = world.thinkers[0];
 		let a = world.add_mobj(Mobj::new(MobjType::Unknown));
 		let b = world.add_mover(Mover {});
 		let c = world.add_light(Light {});
 		let d = world.add_mobj(Mobj::new(MobjType::Unknown));
 
-		let expected = [Thinker::Mobj(a), Thinker::Mover(b), Thinker::Light(c), Thinker::Mobj(d)];
+		let expected =
+			[start, Thinker::Mobj(a), Thinker::Mover(b), Thinker::Light(c), Thinker::Mobj(d)];
 		assert_eq!(world.thinkers, expected);
 	}
 
 	#[test]
 	fn compaction_removes_dead_thinkers_in_order() {
 		let mut world = world();
+		let start = world.thinkers[0];
 		let a = world.add_mobj(Mobj::new(MobjType::Unknown));
 		let b = world.add_mobj(Mobj::new(MobjType::Unknown));
 		let c = world.add_mover(Mover {});
@@ -248,7 +303,7 @@ mod tests {
 		world.lights.remove(e);
 		world.tic(&TicCmd::default());
 
-		assert_eq!(world.thinkers, [Thinker::Mobj(a), Thinker::Light(d), Thinker::Mobj(f)]);
+		assert_eq!(world.thinkers, [start, Thinker::Mobj(a), Thinker::Light(d), Thinker::Mobj(f)]);
 	}
 
 	#[test]

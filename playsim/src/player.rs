@@ -1,5 +1,6 @@
 use crate::TicCmd;
 use crate::mobj::MobjId;
+use crate::mobj_types::MobjType;
 use crate::world::World;
 use glam::Vec2;
 use utils::angle::Angle;
@@ -8,6 +9,13 @@ pub const MAX_PLAYERS: usize = 4;
 pub const MAX_VIEW_PITCH: f32 = 89f32.to_radians();
 
 pub(crate) const VIEW_HEIGHT: f32 = 41.0;
+
+pub(crate) const PLAYER_STARTS: [MobjType; MAX_PLAYERS] = [
+	MobjType::Player1Start,
+	MobjType::Player2Start,
+	MobjType::Player3Start,
+	MobjType::Player4Start,
+];
 
 /// Maximum walking acceleration in map units/tic/tic, as (strafe, forward).
 const WALK_THRUST: Vec2 = Vec2::new(24.0 / 32.0, 25.0 / 32.0);

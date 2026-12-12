@@ -35,8 +35,17 @@ macro_rules! mobj_types {
 }
 
 mobj_types! {
-	Unknown => UNKNOWN,
 	Player => PLAYER,
+	Player1Start => PLAYER_1_START,
+	Player2Start => PLAYER_2_START,
+	Player3Start => PLAYER_3_START,
+	Player4Start => PLAYER_4_START,
+	DeathmatchStart => DEATHMATCH_START,
+	ExplosiveBarrel => EXPLOSIVE_BARREL,
+	TechPillar => TECH_PILLAR,
+	FloorLamp => FLOOR_LAMP,
+	Candelabra => CANDELABRA,
+	Unknown => UNKNOWN,
 }
 
 impl MobjType {
@@ -50,6 +59,44 @@ const UNKNOWN: MobjDef = MobjDef { ..MobjDef::DEFAULT };
 
 pub(super) const PLAYER: MobjDef =
 	MobjDef { radius: 16.0, height: 56.0, is_solid: true, ..MobjDef::DEFAULT };
+
+const PLAYER_1_START: MobjDef = MobjDef { doomed_num: Some(1), ..MobjDef::DEFAULT };
+const PLAYER_2_START: MobjDef = MobjDef { doomed_num: Some(2), ..MobjDef::DEFAULT };
+const PLAYER_3_START: MobjDef = MobjDef { doomed_num: Some(3), ..MobjDef::DEFAULT };
+const PLAYER_4_START: MobjDef = MobjDef { doomed_num: Some(4), ..MobjDef::DEFAULT };
+const DEATHMATCH_START: MobjDef = MobjDef { doomed_num: Some(11), ..MobjDef::DEFAULT };
+
+const EXPLOSIVE_BARREL: MobjDef = MobjDef {
+	doomed_num: Some(2035),
+	radius: 10.0,
+	height: 42.0,
+	is_solid: true,
+	..MobjDef::DEFAULT
+};
+
+const TECH_PILLAR: MobjDef = MobjDef {
+	doomed_num: Some(48),
+	radius: 16.0,
+	height: 128.0,
+	is_solid: true,
+	..MobjDef::DEFAULT
+};
+
+const FLOOR_LAMP: MobjDef = MobjDef {
+	doomed_num: Some(2028),
+	radius: 16.0,
+	height: 42.0,
+	is_solid: true,
+	..MobjDef::DEFAULT
+};
+
+const CANDELABRA: MobjDef = MobjDef {
+	doomed_num: Some(35),
+	radius: 16.0,
+	height: 56.0,
+	is_solid: true,
+	..MobjDef::DEFAULT
+};
 
 #[cfg(test)]
 mod tests {
