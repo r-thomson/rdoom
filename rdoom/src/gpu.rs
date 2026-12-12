@@ -2,7 +2,7 @@
 
 use anyhow::Context;
 use levels::{Level, LevelState};
-use renderer::{Camera, Renderer};
+use renderer::{Camera, Prism, Renderer};
 use std::sync::Arc;
 use winit::dpi::{LogicalSize, PhysicalSize};
 use winit::event_loop::ActiveEventLoop;
@@ -112,7 +112,7 @@ impl Graphics {
 
 	/// Renders a frame and presents it. Skips the frame if the surface isn't
 	/// ready for one.
-	pub fn render(&mut self, camera: &Camera) {
+	pub fn render(&mut self, camera: &Camera, prisms: &[Prism]) {
 		let (texture, suboptimal) = match self.surface.get_current_texture() {
 			wgpu::CurrentSurfaceTexture::Success(texture) => (texture, false),
 			wgpu::CurrentSurfaceTexture::Suboptimal(texture) => (texture, true),
@@ -125,7 +125,7 @@ impl Graphics {
 		};
 
 		let view = texture.texture.create_view(&Default::default());
-		self.renderer.render(camera, &view);
+		self.renderer.render(camera, prisms, &view);
 		self.window.pre_present_notify();
 		self.queue.present(texture);
 

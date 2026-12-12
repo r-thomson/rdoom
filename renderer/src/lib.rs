@@ -4,12 +4,15 @@ mod camera;
 mod globals;
 mod level_mesh;
 mod level_pass;
+mod prism_pass;
 
 pub use camera::Camera;
+pub use prism_pass::Prism;
 
 use globals::Globals;
 use level_pass::LevelPass;
 use levels::{Level, LevelState, SectorId, SectorState};
+use prism_pass::PrismPass;
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
@@ -19,6 +22,7 @@ pub struct Renderer {
 	queue: wgpu::Queue,
 	globals: Globals,
 	level_pass: LevelPass,
+	prism_pass: PrismPass,
 	depth: Option<wgpu::TextureView>,
 }
 
@@ -27,7 +31,8 @@ impl Renderer {
 	pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Self {
 		let globals = Globals::new(&device);
 		let level_pass = LevelPass::new(&device, format, globals.layout());
-		Renderer { device, queue, globals, level_pass, depth: None }
+		let prism_pass = PrismPass::new(&device, format, globals.layout());
+		Renderer { device, queue, globals, level_pass, prism_pass, depth: None }
 	}
 
 	/// Uploads a level's static geometry and its starting state, replacing any
@@ -42,12 +47,13 @@ impl Renderer {
 		self.level_pass.set_sector(&self.queue, sector, state);
 	}
 
-	/// Draws a frame seen from `camera` into `target`, which must have the
-	/// format given to `new`.
-	pub fn render(&mut self, camera: &Camera, target: &wgpu::TextureView) {
+	/// Draws a frame seen from `camera`, with the outlines of `prisms`, into
+	/// `target`, which must have the format given to `new`.
+	pub fn render(&mut self, camera: &Camera, prisms: &[Prism], target: &wgpu::TextureView) {
 		let size = target.texture().size();
 		let aspect = size.width as f32 / size.height.max(1) as f32;
 		self.globals.write(&self.queue, camera, aspect);
+		self.prism_pass.write(&self.device, &self.queue, prisms);
 
 		let depth = self.depth_view(size);
 		let mut encoder = self.device.create_command_encoder(&Default::default());
@@ -78,6 +84,7 @@ impl Renderer {
 
 			pass.set_bind_group(0, self.globals.bind_group(), &[]);
 			self.level_pass.draw(&mut pass);
+			self.prism_pass.draw(&mut pass);
 		}
 		self.queue.submit([encoder.finish()]);
 	}

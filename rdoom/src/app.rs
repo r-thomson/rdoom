@@ -1,10 +1,10 @@
 use crate::gpu::Graphics;
 use crate::input::{Input, RADIANS_PER_COUNT};
 use crate::tic_clock::TicClock;
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use levels::{Level, LevelState};
-use playsim::{MAX_VIEW_PITCH, TicCmd, ViewPosition, World};
-use renderer::Camera;
+use playsim::{MAX_VIEW_PITCH, MobjSnapshot, TicCmd, ViewPosition, World};
+use renderer::{Camera, Prism};
 use std::sync::Arc;
 use std::time::Instant;
 use utils::angle::Angle;
@@ -22,6 +22,8 @@ pub struct App {
 	tic_clock: TicClock,
 	/// Where player 1 saw from as of the latest tic.
 	view: Option<ViewPosition>,
+	/// Every mobj but player 1's body, as of the latest tic.
+	mobjs: Vec<MobjSnapshot>,
 	input: Input,
 	/// Created once the event loop starts.
 	graphics: Option<Graphics>,
@@ -41,6 +43,7 @@ impl App {
 			// The clock runs the first tic on the first frame, so it's set
 			// before anything is rendered
 			view: None,
+			mobjs: Vec::new(),
 			input: Input::default(),
 			graphics: None,
 			error: None,
@@ -55,12 +58,16 @@ impl App {
 	fn update_and_render(&mut self) {
 		for _ in 0..self.tic_clock.advance(Instant::now()) {
 			let cmd = self.build_tic_cmd();
-			self.view = self.world.tic(&cmd).view;
+			let output = self.world.tic(&cmd);
+			self.view = output.view;
+			self.mobjs = output.mobjs;
 		}
 
 		let camera = self.camera();
+		let alpha = self.tic_clock.alpha();
+		let prisms: Vec<Prism> = self.mobjs.iter().map(|mobj| prism(mobj, alpha)).collect();
 		if let Some(graphics) = &mut self.graphics {
-			graphics.render(&camera);
+			graphics.render(&camera, &prisms);
 		}
 	}
 
@@ -106,6 +113,14 @@ impl App {
 			(self.graphics.as_ref()).is_some_and(|graphics| graphics.capture_mouse(focused));
 		self.input.set_mouse_captured(captured);
 	}
+}
+
+/// Returns the box `mobj` fills, interpolated between the latest two tics by
+/// `alpha`.
+fn prism(mobj: &MobjSnapshot, alpha: f32) -> Prism {
+	let pos = mobj.prev_pos.lerp(mobj.pos, alpha);
+	let half_width = Vec3::new(mobj.radius, mobj.radius, 0.0);
+	Prism { min: pos - half_width, max: pos + half_width + Vec3::Z * mobj.height }
 }
 
 /// Converts mouse movement, in counts, to (turn, pitch) in radians. Mouse right
